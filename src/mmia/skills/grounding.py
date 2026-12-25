@@ -9,6 +9,10 @@ from ..schemas import GroundingAudit, GroundingIssue
 
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])([+-]?\d+(?:[.,]\d+)?)\s*(%|bps)?", re.IGNORECASE)
 _CITATION_RE = re.compile(r"\[([A-Z0-9][A-Za-z0-9_-]{3,79})\]")
+_INDEX_NAME_RE = re.compile(
+    r"\b(?:CAC\s+40|S&P\s+500|EURO\s+STOXX\s+(?:50|600)|STOXX\s+(?:50|600)|FTSE\s+(?:100|250)|DAX\s+40|EURONEXT\s+100|SBF\s+120)\b",
+    re.IGNORECASE,
+)
 
 
 def _collect_numbers(obj: Any, bucket: list[float]) -> None:
@@ -50,9 +54,11 @@ def verify_numerical_grounding(
     for entry in tool_results:
         _collect_numbers(entry.get("result", entry), known_numbers)
 
-    # Remove inline dates (YYYY-MM-DD) and citation brackets before scanning numeric claims
+    # Remove inline dates (YYYY-MM-DD), citation brackets, and index proper names (e.g. "CAC 40")
+    # before scanning numeric claims.
     cleaned = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
     cleaned = _CITATION_RE.sub(" ", cleaned)
+    cleaned = _INDEX_NAME_RE.sub(" ", cleaned)
 
     checked: list[str] = []
     ungrounded: list[str] = []
