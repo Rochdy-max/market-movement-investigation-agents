@@ -2,8 +2,8 @@ name: mmia
 
 services:
   python3:
-    # Portable Python 3.12 dev container (change tag if you prefer a locally cached image)
-    image: "mcr.microsoft.com/devcontainers/python:3.12-bookworm"
+    # Portable Python 3.15 dev container (change tag if you prefer a locally cached image)
+    image: "mcr.microsoft.com/devcontainers/python:3.15-bookworm"
     command: sleep infinity
     volumes:
       - ..:/workspaces/main:cached
@@ -51,7 +51,7 @@ services:
       - off
     volumes:
       - "${LLAMA_MODELS_DIR:-../models}:/models:ro"
-      - hf-cache:/root/.cache/huggingface
+      - "${HF_CACHE_DIR:-~/.cache/huggingface/}:/root/.cache/huggingface"
     ports:
       - "8080:8080"
     restart: on-failure
@@ -67,9 +67,6 @@ services:
               capabilities: [gpu]
     networks:
       - inference
-
-volumes:
-  hf-cache:
 
 networks:
   inference:
