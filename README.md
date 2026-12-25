@@ -7,7 +7,7 @@ It separates **quantitative anomaly detection (0 LLM)** from **LLM-assisted evid
 
 ## Architecture overview
 
-See [docs/architecture.md](docs/architecture.md) for the full diagram and design decisions, and [docs/data_card.md](docs/data_card.md) for the Euronext dataset (extending the team's P18 anomaly-detection notebook).
+See [docs/plan.md](docs/plan.md) for the project roadmap, [docs/architecture.md](docs/architecture.md) for the full diagram and design decisions, and [docs/data_card.md](docs/data_card.md) for the Euronext dataset (extending the team's P18 anomaly-detection notebook).
 
 ```text
 src/mmia/
@@ -46,6 +46,18 @@ Copy `.env.example` to `.env` and select your provider:
 - **Offline deterministic replay (no model/key needed):** `LLM_PROVIDER=replay`
 - **Local Ollama (default):** `LLM_PROVIDER=ollama` (`ollama pull qwen3:4b`)
 - **DeepSeek / OpenAI-compatible:** `LLM_PROVIDER=openai`, `OPENAI_BASE_URL=https://api.deepseek.com`, `OPENAI_API_KEY=<your-key>`, `OPENAI_MODEL=deepseek-chat`
+- **Dedicated `llama-server` embeddings (decoupled from chat LLM):** set `EMBED_PROVIDER=llama_server` (or `auto`) and `LLAMA_SERVER_URL=http://llama-server:8080` (inside Dev Container) or `http://localhost:8080` (host). Supports both `/v1/embeddings` and native `/embedding`.
+
+### Dev Container (isolated Linux environment)
+
+Open the repo in VS Code / Antigravity and choose **Reopen in Container** (uses `.devcontainer/devcontainer.json` + `.devcontainer/docker-compose.yml`).
+To start the optional GPU `llama-server` embeddings container alongside it:
+
+```bash
+# Optional: point LLAMA_MODELS_DIR to your local GGUF folder
+LLAMA_MODELS_DIR=../../../TD4/lab-06-advanced-rag-graphrag/models \
+  docker compose -f .devcontainer/docker-compose.yml --profile embeddings up -d llama-server
+```
 
 > **Never commit `.env` or API keys.**
 
