@@ -1,0 +1,251 @@
+"""LangGraph multi-agent investigation workflow with conditional routing & verification."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+
+from ..observability.tracing import Tracer
+from ..providers.base import LLMProvider
+from ..schemas import (
+    AnomalyMetrics,
+    DataQualityReport,
+    DataQualityStatus,
+    FactorDecomposition,
+    InvestigationNote,
+    NewsEvidence,
+    RootCause,
+)
+from ..skills.core import (
+    deterministic_synthesis,
+    run_check_data_quality,
+    run_decompose_factor_move,
+    run_retrieve_news,
+    synthesize_with_llm,
+)
+from ..skills.grounding import verify_numerical_grounding
+from ..tools.registry import ToolRegistry
+from .state import InvestigationState
+
+
+def _mark_node(state: InvestigationState, name: str, tracer: Tracer) -> list[str]:
+    visited = list(state.get("visited_nodes", []))
+    visited.append(name)
+    tracer.record("node_started", node=name, ticker=state["ticker"], as_of_date=state["as_of_date"])
+    return visited
+
+
+def _record_edge(state: InvestigationState, src: str, dst: str, reason: str, tracer: Tracer) -> list[dict[str, str]]:
+    transitions = list(state.get("transitions", []))
+    edge = {"from": src, "to": dst, "condition": reason}
+    transitions.append(edge)
+    tracer.record("transition", ticker=state["ticker"], **edge)
+    return transitions
+
+
+def build_investigation_graph(
+    tools: ToolRegistry,
+    provider: LLMProvider,
+    tracer: Tracer,
+    *,
+    max_revisions: int = 1,
+) -> Any:
+    """Compile a LangGraph StateGraph for investigating one flagged equity movement."""
+
+    async def node_data_quality(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "data_quality", tracer)
+        try:
+            dq = await run_check_data_quality(tools, state["ticker"], state["as_of_date"])
+            tracer.record("node_finished", node="data_quality", status=dq.status.value, ticker=state["ticker"])
+            return {"data_quality": dq.model_dump(mode="json"), "visited_nodes": visited}
+        except Exception as exc:
+            err = f"{type(exc).__name__}: {exc}"
+            tracer.record("node_finished", node="data_quality", status="error", error=err)
+            return {"source_error": err, "visited_nodes": visited}
+
+    async def node_market_sector(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "market_sector", tracer)
+        try:
+            factors = await run_decompose_factor_move(tools, state["ticker"], state["as_of_date"])
+            tracer.record(
+                "node_finished",
+                node="market_sector",
+                status="ok",
+                dominant_driver=factors.dominant_driver,
+                ticker=state["ticker"],
+            )
+            return {"factors": factors.model_dump(mode="json"), "visited_nodes": visited}
+        except Exception as exc:
+            err = f"{type(exc).__name__}: {exc}"
+            tracer.record("node_finished", node="market_sector", status="error", error=err)
+            return {"source_error": err, "visited_nodes": visited}
+
+    async def node_issuer_news(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "issuer_news", tracer)
+        anomaly = AnomalyMetrics.model_validate(state["anomaly"])
+        query = f"{anomaly.ticker} {anomaly.sector} earnings guidance shock market"
+        try:
+            evidence = await run_retrieve_news(
+                tools,
+                ticker=anomaly.ticker,
+                sector=anomaly.sector,
+                cutoff_ts=state["cutoff_ts"],
+                query=query,
+                top_k=5,
+            )
+            tracer.record(
+                "node_finished",
+                node="issuer_news",
+                status="ok",
+                hits=len(evidence),
+                ticker=state["ticker"],
+            )
+            return {
+                "news_evidence": [e.model_dump(mode="json") for e in evidence],
+                "visited_nodes": visited,
+            }
+        except Exception as exc:
+            err = f"{type(exc).__name__}: {exc}"
+            tracer.record("node_finished", node="issuer_news", status="error", error=err)
+            return {"source_error": err, "visited_nodes": visited}
+
+    async def node_synthesize(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "synthesize", tracer)
+        anomaly = AnomalyMetrics.model_validate(state["anomaly"])
+        dq = DataQualityReport.model_validate(state["data_quality"]) if state.get("data_quality") else None
+        factors = FactorDecomposition.model_validate(state["factors"]) if state.get("factors") else None
+        news = [NewsEvidence.model_validate(row) for row in state.get("news_evidence", [])]
+        source_error = state.get("source_error", "")
+        lat = float(state.get("latency_ms", 0.0))
+        p_tok = int(state.get("prompt_tokens", 0))
+        c_tok = int(state.get("completion_tokens", 0))
+        cost = float(state.get("estimated_cost_usd", 0.0))
+        revs = int(state.get("revision_count", 0))
+        if state.get("revision_feedback"):
+            revs += 1
+
+        if source_error or (dq and dq.status == DataQualityStatus.CONFIRMED_FAULT) or provider.name == "replay":
+            note = deterministic_synthesis(anomaly, dq, factors, news, source_error=source_error)
+        else:
+            try:
+                note, resp = synthesize_with_llm(
+                    provider,
+                    anomaly,
+                    dq,
+                    factors,
+                    news,
+                    revision_feedback=state.get("revision_feedback", ""),
+                )
+                lat += resp.latency_ms
+                p_tok += resp.prompt_tokens
+                c_tok += resp.completion_tokens
+                cost += resp.estimated_cost_usd
+            except Exception as exc:
+                note = deterministic_synthesis(
+                    anomaly, dq, factors, news, source_error=f"LLM error: {type(exc).__name__}: {exc}"
+                )
+
+        tracer.record(
+            "node_finished",
+            node="synthesize",
+            root_cause=note.root_cause.value,
+            status=note.status,
+            revision=revs,
+            ticker=state["ticker"],
+        )
+        return {
+            "note": note.model_dump(mode="json"),
+            "revision_count": revs,
+            "latency_ms": lat,
+            "prompt_tokens": p_tok,
+            "completion_tokens": c_tok,
+            "estimated_cost_usd": cost,
+            "visited_nodes": visited,
+        }
+
+    async def node_verify_grounding(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "verify_grounding", tracer)
+        note = InvestigationNote.model_validate(state["note"])
+        allowed_docs = {str(item.get("doc_id", "")) for item in state.get("news_evidence", [])}
+        # Include the initial anomaly metrics dict (produced by deterministic detector)
+        visible_results = list(tools.tool_results) + [{"tool": "anomaly_detector", "result": state["anomaly"]}]
+        audit = verify_numerical_grounding(
+            note.summary,
+            visible_results,
+            allowed_docs,
+            cited_doc_ids=note.cited_doc_ids,
+        )
+        note.grounding_audit = audit
+        feedback = ""
+        if not audit.passed:
+            feedback = (
+                f"Ungrounded numbers: {audit.ungrounded_numbers}; "
+                f"invalid citations: {audit.invalid_doc_ids}. Use ONLY values from tool outputs."
+            )
+            if int(state.get("revision_count", 0)) >= int(state.get("max_revisions", max_revisions)):
+                note.status = "unverified"
+                note.root_cause = RootCause.UNEXPLAINED_UNCERTAIN
+                note.uncertainty_note = f"Failed grounding verification: {feedback}"
+
+        tracer.record(
+            "grounding_check",
+            ticker=state["ticker"],
+            passed=audit.passed,
+            ungrounded_numbers=audit.ungrounded_numbers,
+            invalid_doc_ids=audit.invalid_doc_ids,
+        )
+        return {
+            "note": note.model_dump(mode="json"),
+            "grounding": audit.model_dump(mode="json"),
+            "revision_feedback": feedback,
+            "visited_nodes": visited,
+        }
+
+    def route_after_dq(state: InvestigationState) -> str:
+        if state.get("source_error"):
+            return "synthesize"
+        dq = state.get("data_quality") or {}
+        if dq.get("status") == DataQualityStatus.CONFIRMED_FAULT.value:
+            return "synthesize"
+        return "market_sector"
+
+    def route_after_market(state: InvestigationState) -> str:
+        if state.get("source_error"):
+            return "synthesize"
+        return "issuer_news"
+
+    def route_after_verify(state: InvestigationState) -> str:
+        grounding = state.get("grounding") or {}
+        if grounding.get("passed", False):
+            return END
+        if int(state.get("revision_count", 0)) < int(state.get("max_revisions", max_revisions)):
+            return "synthesize"
+        return END
+
+    graph = StateGraph(InvestigationState)
+    graph.add_node("data_quality", node_data_quality)
+    graph.add_node("market_sector", node_market_sector)
+    graph.add_node("issuer_news", node_issuer_news)
+    graph.add_node("synthesize", node_synthesize)
+    graph.add_node("verify_grounding", node_verify_grounding)
+
+    graph.add_edge(START, "data_quality")
+    graph.add_conditional_edges(
+        "data_quality",
+        route_after_dq,
+        {"synthesize": "synthesize", "market_sector": "market_sector"},
+    )
+    graph.add_conditional_edges(
+        "market_sector",
+        route_after_market,
+        {"synthesize": "synthesize", "issuer_news": "issuer_news"},
+    )
+    graph.add_edge("issuer_news", "synthesize")
+    graph.add_edge("synthesize", "verify_grounding")
+    graph.add_conditional_edges(
+        "verify_grounding",
+        route_after_verify,
+        {"synthesize": "synthesize", END: END},
+    )
+    return graph.compile()
