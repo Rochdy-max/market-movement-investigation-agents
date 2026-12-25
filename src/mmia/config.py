@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     request_timeout_seconds: int = Field(default=60, ge=1, le=600)
 
+    # Embeddings routing (decoupled from chat LLM so e.g. DeepSeek chat + llama-server embeddings work)
+    # "auto" prefers LLAMA_SERVER_URL when set, otherwise the active chat provider, otherwise None (BM25 only).
+    embed_provider: Literal["auto", "llama_server", "ollama", "openai", "none"] = "auto"
+
+    # llama-server container (OpenAI-compatible `/v1/embeddings` or native `/embedding`)
+    llama_server_url: str = ""
+    llama_server_embed_model: str = ""
+    llama_server_embed_endpoint: str = "/v1/embeddings"
+    llama_server_api_key: str = ""
+
     # Ollama (local open-source default)
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:4b"
