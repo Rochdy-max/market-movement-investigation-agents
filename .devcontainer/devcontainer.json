@@ -1,0 +1,30 @@
+{
+  "name": "Market Movement Investigation Agents",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "python3",
+  "workspaceFolder": "/workspaces/main",
+  "shutdownAction": "stopCompose",
+
+  "containerEnv": {
+    "VIRTUAL_ENV": "${containerWorkspaceFolder}/.venv",
+    "HF_HOME": "/home/vscode/.cache/huggingface",
+    "OLLAMA_MODELS": "/home/vscode/.ollama/models",
+    "LLAMA_SERVER_URL": "http://llama-server:8080",
+    "LLAMA_SERVER_EMBED_ENDPOINT": "/v1/embeddings"
+  },
+
+  "postCreateCommand": "python3 -m pip install --upgrade pip && python3 -m pip install -e '.[all]'",
+
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python"
+      },
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "google.google-antigravity"
+      ]
+    }
+  }
+}

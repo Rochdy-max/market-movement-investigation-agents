@@ -1,0 +1,76 @@
+name: mmia
+
+services:
+  python3:
+    # Portable Python 3.12 dev container (change tag if you prefer a locally cached image)
+    image: "mcr.microsoft.com/devcontainers/python:3.12-bookworm"
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/main:cached
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      - LLAMA_SERVER_URL=http://llama-server:8080
+      - LLAMA_SERVER_EMBED_ENDPOINT=/v1/embeddings
+      - EMBED_PROVIDER=auto
+      # Override if Ollama runs on the host machine: http://host.docker.internal:11434
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - inference
+
+  # Optional dedicated embeddings server (mirrors TD4/TD5 setup).
+  # Start on demand with:
+  #   docker compose -f .devcontainer/docker-compose.yml --profile embeddings up -d llama-server
+  # Point LLAMA_MODELS_DIR to your local GGUF models folder (default: ./models).
+  llama-server:
+    profiles: ["embeddings"]
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda13
+    command:
+      - --models-dir
+      - /models/
+      - --embeddings
+      - --port
+      - "8080"
+      - -ngl
+      - "100"
+      - -c
+      - "16384"
+      - --no-cache-prompt
+      - -ctk
+      - q8_0
+      - -ctv
+      - q8_0
+      - --batch-size
+      - "4096"
+      - --ubatch-size
+      - "2048"
+      - --reasoning
+      - off
+    volumes:
+      - "${LLAMA_MODELS_DIR:-../models}:/models:ro"
+      - hf-cache:/root/.cache/huggingface
+    ports:
+      - "8080:8080"
+    restart: on-failure
+    shm_size: 8G
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - inference
+
+volumes:
+  hf-cache:
+
+networks:
+  inference:
+    driver: bridge
