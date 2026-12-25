@@ -94,11 +94,15 @@ def build_investigation_graph(
                 query=query,
                 top_k=5,
             )
+            last_res = tools.tool_results[-1]["result"] if tools.tool_results else {}
             tracer.record(
                 "node_finished",
                 node="issuer_news",
                 status="ok",
                 hits=len(evidence),
+                retrieval_mode=last_res.get("retrieval_mode", ""),
+                embedding_backend=last_res.get("embedding_backend"),
+                fallback_reason=last_res.get("fallback_reason", ""),
                 ticker=state["ticker"],
             )
             return {

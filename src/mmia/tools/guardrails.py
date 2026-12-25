@@ -26,6 +26,7 @@ ALLOWED_TOOLS = frozenset(
 _TICKER_RE = re.compile(r"^[A-Z0-9^._-]{1,20}$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DOC_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_RETRIEVAL_MODES = frozenset({"auto", "hybrid", "bm25", "dense"})
 
 
 class ToolGuardrails:
@@ -58,6 +59,12 @@ class ToolGuardrails:
             top_k = arguments.get("top_k", 5)
             if not isinstance(top_k, int) or isinstance(top_k, bool) or not 1 <= top_k <= 10:
                 raise GuardrailViolation("top_k must be an integer between 1 and 10")
+            if "mode" in arguments:
+                mode = arguments["mode"]
+                if not isinstance(mode, str) or mode.strip().lower() not in _RETRIEVAL_MODES:
+                    raise GuardrailViolation(
+                        f"mode must be one of {sorted(_RETRIEVAL_MODES)}, got {mode!r}"
+                    )
         elif tool_name == "get_news_article":
             doc_id = arguments.get("doc_id")
             if not isinstance(doc_id, str) or not _DOC_ID_RE.fullmatch(doc_id):

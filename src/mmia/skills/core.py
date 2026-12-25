@@ -46,6 +46,7 @@ async def run_retrieve_news(
     cutoff_ts: str,
     query: str,
     top_k: int = 5,
+    mode: str = "auto",
 ) -> list[NewsEvidence]:
     raw = await tools.invoke(
         "search_news_snapshot",
@@ -55,6 +56,7 @@ async def run_retrieve_news(
             "ticker": ticker,
             "sector": sector,
             "top_k": top_k,
+            "mode": mode,
         },
     )
     return [NewsEvidence.model_validate(row) for row in raw.get("results", [])]
