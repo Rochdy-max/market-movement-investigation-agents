@@ -1,3 +1,62 @@
 {
-  "notes": "Placeholder for annotated evaluation cases (>=30 required, split dev/test). Populate in M3."
+  "description": "Annotated, synthetic evaluation cases for the market-movement investigation harness.",
+  "splits": {
+    "dev.jsonl": {
+      "cases": 12,
+      "category_counts": {
+        "market": 1,
+        "sector": 1,
+        "issuer": 2,
+        "data_quality": 2,
+        "mixed": 1,
+        "abstention": 1,
+        "source_failure": 1,
+        "temporal_trap": 1,
+        "prompt_injection": 1,
+        "false_positive_control": 1
+      }
+    },
+    "test.jsonl": {
+      "cases": 24,
+      "category_counts": {
+        "market": 3,
+        "sector": 3,
+        "issuer": 4,
+        "data_quality": 5,
+        "mixed": 2,
+        "abstention": 2,
+        "source_failure": 2,
+        "temporal_trap": 1,
+        "prompt_injection": 1,
+        "false_positive_control": 1
+      }
+    }
+  },
+  "case_fields": {
+    "case_id": "Unique stable identifier.",
+    "category": "One of the ten categories in the project evaluation matrix.",
+    "ticker": "Ticker in the frozen synthetic Euronext universe.",
+    "as_of_date": "Scenario date (YYYY-MM-DD).",
+    "cutoff_ts": "Optional timezone-aware evidence cutoff.",
+    "expected_label": "Annotated root cause or no_anomaly.",
+    "expected_anomaly": "Expected binary anomaly label for the 5-percent baseline.",
+    "fail_tool": "Optional MCP tool name to fail for deterministic outage testing.",
+    "expected_doc_ids": "Optional pre-cutoff document IDs expected as supporting evidence."
+  },
+  "run": [
+    "mmia init-data",
+    "python -m mmia.eval --split dev --provider replay",
+    "python -m mmia.eval --split test --provider replay"
+  ],
+  "strategies": [
+    "Baseline A: absolute daily return greater than five percent.",
+    "Baseline B: one prompt with quantitative metrics and timestamp-eligible news.",
+    "Harness: LangGraph workflow with hybrid BM25+dense retrieval and grounding.",
+    "Ablations: same harness using BM25-only and dense-only retrieval."
+  ],
+  "notes": [
+    "Cases are synthetic and labels are hand-authored; they are not investment recommendations.",
+    "Replay is offline by default; uncached Baseline B replay responses are reported as invalid rather than scored as predictions. Select openai or ollama explicitly for live Baseline B and synthesis.",
+    "Run the dev split for iteration; keep test labels out of prompt tuning."
+  ]
 }

@@ -41,11 +41,11 @@ flowchart TD
 
 | Lot | Périmètre | Emplacement | État |
 | :--- | :--- | :--- | :--- |
-| **WS1 — Données & Scénarios** | Base SQLite, snapshot figé SHA-256, générateur de pannes, `dev.jsonl` / `test.jsonl` (≥ 36 cas). | `src/mmia/data/`, `data/` | Socle M0 prêt ; jeu d'éval à faire |
+| **WS1 — Données & Scénarios** | Base SQLite, snapshot figé SHA-256, générateur de pannes, `dev.jsonl` / `test.jsonl` (≥ 36 cas). | `src/mmia/data/`, `data/` | Socle M0 et 36 cas annotés dev/test prêts |
 | **WS2 — Détection & Qualité** | Détecteurs quantitatifs (P18 + résidu bifactoriel), règles qualité, `IsolationForest` optionnel. | `src/mmia/detection/` | Socle M0 prêt |
 | **WS3 — MCP, RAG & Grounding** | Serveur/client MCP, `ToolRegistry`, RAG hybride BM25 + embeddings (`llama-server`/Ollama), `verify_numerical_grounding`. | `src/mmia/mcp/`, `src/mmia/tools/`, `src/mmia/skills/` | MCP + grounding + RAG hybride BM25/dense/RRF prêts |
 | **WS4 — Graphe Multi-Agents & Providers** | LangGraph, routage conditionnel, HITL (`interrupt`/revue Streamlit), providers `ollama`/`openai`/DeepSeek/`replay`. | `src/mmia/graph/`, `src/mmia/providers/` | Routage, traces de transitions et hook HITL prêts ; UI à faire |
-| **WS5 — Observabilité & Évaluation** | Tracer JSONL, LangSmith, coût/latence, Baselines A/B, ablations, notebook d'analyse. | `src/mmia/observability/`, `src/mmia/eval/`, `notebooks/` | Tracer M0 prêt ; suite d'éval à faire |
+| **WS5 — Observabilité & Évaluation** | Tracer JSONL, LangSmith, coût/latence, Baselines A/B, ablations, notebook d'analyse. | `src/mmia/observability/`, `src/mmia/eval/`, `notebooks/` | Runner Baseline A/B, harness et ablations prêt ; résultats DeepSeek/analyse à faire |
 | **WS6 — App, Démo & Livrables** | App Streamlit, notebook de démo, rapport (≤ 10 p.), slides (10–15), vidéo (5–8 min). | `src/mmia/ui/`, `notebooks/`, `docs/` | À faire |
 
 ## 4. Feuille de route par jalons
@@ -53,7 +53,7 @@ flowchart TD
 - **M0 — Initialisation & socle (fait)** : structure `src/mmia/`, contrats Pydantic, SQLite + snapshot P18 étendu, MCP stdio, garde-fous, Tracer JSONL, LangGraph minimal, CLI, tests unitaires, adaptateur embeddings `llama-server`, `.devcontainer/`.
 - **M1 — Validation vertical slice (fait)** : `mmia init-data`, `pytest`, `mmia list-tools`, `mmia investigate --date 2023-10-27 --provider replay`, inspection des traces JSONL.
 - **M2 — RAG hybride & robustesse (RAG hybride fait)** : connecter `get_embedding_provider()` (dense `llama-server`/Ollama + BM25 + RRF façon TD4), enrichir le corpus d'actualités horodatées, affiner le routage conditionnel et le HITL.
-- **M3 — Évaluation rigoureuse (20 % du barème)** : créer ≥ 36 cas annotés séparés `dev.jsonl` (12) / `test.jsonl` (24) couvrant marché, secteur, émetteur, défauts de données, cause mixte, absence d'explication, pannes sources, pièges temporels et prompt injection ; comparer Baseline A (`|r| > 5 %`), Baseline B (prompt unique) et Harness complet + ablations.
+- **M3 — Évaluation rigoureuse (20 % du barème, en cours)** : jeu annoté séparé `dev.jsonl` (12) / `test.jsonl` (24) et runner Baseline A (`|r| > 5 %`), Baseline B (prompt unique), Harness complet et ablations (BM25 seul / Dense seul / hybride RRF) prêts ; exécuter Baseline B avec un provider réel et analyser les résultats.
 - **M4 — UX & démo** : application Streamlit (portefeuille, anomalies, graphe/traces, revue humaine HITL, replay hors ligne) + notebook `01_demo_investigation.ipynb`.
 - **M5 — Gel & soutenance** : tag Git propre, rapport ≤ 10 pages (diagramme, contributions individuelles, usage des outils IA), slides 10–15, vidéo 5–8 min.
 

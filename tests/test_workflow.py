@@ -14,10 +14,13 @@ class _FakeTools:
     def __init__(self, dominant_driver: str):
         self.dominant_driver = dominant_driver
         self.calls: list[str] = []
+        self.news_modes: list[str] = []
         self.tool_results: list[dict] = []
 
     async def invoke(self, name: str, arguments: dict) -> dict:
         self.calls.append(name)
+        if name == "search_news_snapshot":
+            self.news_modes.append(arguments["mode"])
         if name == "check_data_quality":
             result = DataQualityReport(
                 ticker="SAN.PA",
@@ -133,6 +136,7 @@ async def test_hitl_interrupt_resumes_and_records_review(
         max_revisions=0,
         enable_hitl=True,
         checkpointer=MemorySaver(),
+        retrieval_mode="bm25",
     )
     config = {"configurable": {"thread_id": "review-1"}}
 
@@ -147,6 +151,7 @@ async def test_hitl_interrupt_resumes_and_records_review(
 
     assert resumed["note"]["review_status"] == expected_status
     assert resumed["note"]["human_comment"] == decision["comment"]
+    assert tools.news_modes == ["bm25"]
     if expected_summary is not None:
         assert resumed["note"]["summary"] == expected_summary
     assert any(edge["condition"] == "review_complete" for edge in resumed["transitions"])
