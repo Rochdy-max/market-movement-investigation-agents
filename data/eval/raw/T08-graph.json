@@ -1,0 +1,17 @@
+{
+  "id": "T08",
+  "arm": "graph",
+  "prediction": "issuer_event",
+  "summary": "CAP.PA returned -6.64%. Capgemini reported slower organic growth in North America, impacting investor sentiment.",
+  "citations": [
+    "NEWS-2023-10-26-CAP-01"
+  ],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 6.173,
+  "tokens": 1035,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

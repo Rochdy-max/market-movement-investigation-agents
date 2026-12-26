@@ -1,0 +1,17 @@
+{
+  "id": "T09",
+  "arm": "graph",
+  "prediction": "issuer_event",
+  "summary": "STMPA.PA returned -10.62%. STMicroelectronics issued guidance cut on automotive inventory correction, reducing full-year revenue forecast.",
+  "citations": [
+    "NEWS-2024-07-25-STM-01"
+  ],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 7.1133,
+  "tokens": 1057,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

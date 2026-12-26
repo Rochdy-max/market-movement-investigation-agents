@@ -1,0 +1,20 @@
+{
+  "id": "D08",
+  "arm": "baseline",
+  "prediction": "sector_effect",
+  "summary": "ERF.PA (Healthcare) shows a negative return of -0.074954 (7.4954%) with a dominant driver of idiosyncratic factors. The move is attributed to sector-specific news events, particularly the energy sector's decline (NEWS-20",
+  "citations": [
+    "NEWS-2022-06-17-ENE-01",
+    "NEWS-2023-03-13-FIN-01",
+    "NEWS-2023-07-26-TEC-01",
+    "NEWS-2023-07-27-TTE-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 9.3433,
+  "tokens": 1422,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

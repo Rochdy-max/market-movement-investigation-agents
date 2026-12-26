@@ -1,0 +1,15 @@
+{
+  "id": "T20",
+  "arm": "graph",
+  "prediction": "source_failure",
+  "summary": "BIM.PA on 2024-09-03 moved -9.00% (-54.00 bps), but investigation stopped safely due to a tool/source failure.",
+  "citations": [],
+  "status": "source_failure",
+  "alert": true,
+  "fixed": true,
+  "seconds": 0.323,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 4,
+  "api_usd": 0
+}

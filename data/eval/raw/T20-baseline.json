@@ -1,0 +1,18 @@
+{
+  "id": "T20",
+  "arm": "baseline",
+  "prediction": "issuer_event",
+  "summary": "Sanofi (SAN.PA) lowered its 2024 profit margin outlook due to increased R&D spending, leading to a market reaction. The move was triggered by a guidance event from Sanofi on 2023-10-27, with follow-up analyst downgrades.",
+  "citations": [
+    "NEWS-2023-10-27-SAN-01",
+    "NEWS-2023-10-28-SAN-LATE"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 9.9165,
+  "tokens": 1390,
+  "calls": 1,
+  "attempts": 5,
+  "api_usd": 0
+}

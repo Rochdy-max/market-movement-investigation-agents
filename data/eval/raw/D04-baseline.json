@@ -1,0 +1,17 @@
+{
+  "id": "D04",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "TTE.PA (TotalEnergies) shows a positive return of 5.13% on 2023-07-27, driven by idiosyncratic factors (63.22 bps) with market and sector components negative. The move is triggered by earnings news (buyback program) and ",
+  "citations": [
+    "NEWS-2023-07-27-TTE-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 8.2035,
+  "tokens": 1388,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

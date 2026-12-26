@@ -1,0 +1,17 @@
+{
+  "id": "T01",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "CAP.PA (Technology sector) had a negative return of -6.2962% on 2020-03-16. The move was driven by market conditions (contribution: -61.02 bps) with minimal idiosyncratic residual (0.001637%). Market return was -5.0184%,",
+  "citations": [
+    "decompose_factor_move"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.922,
+  "tokens": 731,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

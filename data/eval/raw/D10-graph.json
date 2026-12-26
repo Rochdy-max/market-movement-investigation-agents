@@ -1,0 +1,15 @@
+{
+  "id": "D10",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "VIE.PA returned -9.00%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": true,
+  "seconds": 6.2159,
+  "tokens": 922,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

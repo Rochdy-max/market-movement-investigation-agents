@@ -1,0 +1,17 @@
+{
+  "id": "T07",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "BNP Paribas reported fourth-quarter net income below consensus expectations and revised down its 2025 profitability objective citing Belgian regulatory headwinds. This event triggered a significant negative move in BNP.P",
+  "citations": [
+    "NEWS-2024-02-01-BNP-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 8.1469,
+  "tokens": 1538,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

@@ -7,6 +7,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from ..data.euronext_calendar import trading_days
 from ..schemas import CorporateAction, DataQualityFlag, DataQualityReport, DataQualityStatus
 from .quantitative import clean_calendar, stale_price_rule
 
@@ -21,7 +22,9 @@ def check_data_quality(
     target = pd.Timestamp(as_of_date)
     flags: list[DataQualityFlag] = []
 
-    cleaned, missing_days, unexpected_days = clean_calendar(raw_df)
+    cleaned, missing_days, unexpected_days = clean_calendar(raw_df.loc[raw_df.index <= target])
+    if target not in cleaned.index and target in trading_days(target, target):
+        missing_days = missing_days.union(pd.DatetimeIndex([target]))
     recent_missing = [d for d in missing_days if target - pd.Timedelta(days=10) <= d <= target]
     unexpected_strs = [d.strftime("%Y-%m-%d") for d in unexpected_days]
 
@@ -47,8 +50,8 @@ def check_data_quality(
     nearby_ca: list[CorporateAction] = []
     for ca in corporate_actions or []:
         if ca.ticker == ticker:
-            delta = abs((ca.ex_date - target.date()).days)
-            if delta <= 3:
+            delta = (target.date() - ca.ex_date).days
+            if 0 <= delta <= 3:
                 nearby_ca.append(ca)
                 flags.append(
                     DataQualityFlag(
@@ -108,17 +111,17 @@ def check_data_quality(
                         )
                     )
 
-        # Bounce-back check if next day exists inside snapshot (diagnostic only; flagged as warning)
-        if isinstance(loc, int) and 0 < loc < len(cleaned) - 1:
+        # A reversal becomes observable on the second session.
+        if isinstance(loc, int) and loc >= 2:
+            r_prev = float(cleaned["adj"].iloc[loc - 1] / cleaned["adj"].iloc[loc - 2] - 1.0)
             r_curr = float(cleaned["adj"].iloc[loc] / cleaned["adj"].iloc[loc - 1] - 1.0)
-            r_next = float(cleaned["adj"].iloc[loc + 1] / cleaned["adj"].iloc[loc] - 1.0)
-            if abs(r_curr) > 0.15 and abs(r_next) > 0.12 and r_curr * r_next < 0:
+            if abs(r_prev) > 0.15 and abs(r_curr) > 0.12 and r_prev * r_curr < 0:
                 flags.append(
                     DataQualityFlag(
                         code="reversal_pattern_hint",
                         severity="warning",
                         message="Sharp move followed by opposite reversal (possible spike/data glitch).",
-                        evidence_value=f"r_t={r_curr:.4f}, r_t+1={r_next:.4f}",
+                        evidence_value=f"r_t-1={r_prev:.4f}, r_t={r_curr:.4f}",
                     )
                 )
 

@@ -1,0 +1,15 @@
+{
+  "id": "T14",
+  "arm": "graph",
+  "prediction": "data_quality_problem",
+  "summary": "Detected confirmed data-quality problem for ERF.PA on 2024-07-02 (scale_unit_error); reported move -99.00% should not be treated as a genuine market shock.",
+  "citations": [],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 0.0137,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 1,
+  "api_usd": 0
+}

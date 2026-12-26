@@ -20,7 +20,7 @@ from ..schemas import AnomalyMetrics, FactorDecomposition
 # Thresholds aligned with P18 notebook
 FIXED_RETURN_THRESHOLD = 0.05
 Z_VOL_THRESHOLD = 3.0
-HAMPEL_K = 5
+HAMPEL_K = 10
 HAMPEL_THRESHOLD = 3.5
 MM_WINDOW = 250
 MM_MIN_PERIODS = 60
@@ -52,18 +52,20 @@ def robust_scale(series: pd.Series, window: int, min_periods: int) -> pd.Series:
 
 
 def hampel_scores(series: pd.Series, k: int = HAMPEL_K) -> pd.Series:
-    """Centered Hampel filter score (P18)."""
-    vals = series.to_numpy(float)
-    if len(vals) < 2 * k + 1:
-        return pd.Series(0.0, index=series.index)
-    windows = sliding_window_view(np.pad(vals, k, constant_values=np.nan), 2 * k + 1)
-    med = np.nanmedian(windows, axis=1)
-    mad = np.nanmedian(np.abs(windows - med[:, None]), axis=1)
-    scale = 1.4826 * mad
-    median_scale = np.nanmedian(scale)
-    floor = 0.3 * median_scale if np.isfinite(median_scale) and median_scale > 0 else 1e-4
-    scale = np.maximum(scale, floor)
-    return pd.Series(np.abs(vals - med) / scale, index=series.index)
+    """Compare today's return to the preceding 2*k returns, excluding today."""
+    if k < 1:
+        raise ValueError("k must be positive")
+    width = 2 * k
+    scores = pd.Series(np.nan, index=series.index)
+    if len(series) <= width:
+        return scores
+    windows = sliding_window_view(series.to_numpy(float), width + 1)
+    history = windows[:, :-1]
+    med = np.median(history, axis=1)
+    mad = np.median(np.abs(history - med[:, None]), axis=1)
+    scale = np.maximum(1.4826 * mad, 1e-4)
+    scores.iloc[width:] = np.abs(windows[:, -1] - med) / scale
+    return scores
 
 
 def compute_sector_peer_return(

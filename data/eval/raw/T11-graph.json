@@ -1,0 +1,15 @@
+{
+  "id": "T11",
+  "arm": "graph",
+  "prediction": "data_quality_problem",
+  "summary": "Detected confirmed data-quality problem for GLE.PA on 2024-03-14 (scale_unit_error); reported move +9712.56% should not be treated as a genuine market shock.",
+  "citations": [],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 0.0169,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 1,
+  "api_usd": 0
+}

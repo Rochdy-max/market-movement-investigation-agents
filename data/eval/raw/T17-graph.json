@@ -1,0 +1,15 @@
+{
+  "id": "T17",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "Explanation withheld because evidence verification failed.",
+  "citations": [],
+  "status": "unverified",
+  "alert": true,
+  "fixed": false,
+  "seconds": 9.9605,
+  "tokens": 1813,
+  "calls": 2,
+  "attempts": 3,
+  "api_usd": 0
+}

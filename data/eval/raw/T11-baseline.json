@@ -1,0 +1,17 @@
+{
+  "id": "T11",
+  "arm": "baseline",
+  "prediction": "data_quality_problem",
+  "summary": "The move for GLE.PA (a French bank) is driven by a critical data quality issue: the price ratio is extremely high (98.13x) compared to the prior session, indicating a likely unit/scale error. This is confirmed as a 'data",
+  "citations": [
+    "check_data_quality"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 9.0379,
+  "tokens": 1603,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

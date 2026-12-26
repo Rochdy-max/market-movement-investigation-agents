@@ -1,0 +1,3 @@
+detector,TP,FP,FN,TN,precision,recall,F1
+Fixed 5%,9,0,2,1,1.0,0.8181818181818182,0.9
+Project,11,0,0,1,1.0,1.0,1.0

@@ -1,0 +1,17 @@
+{
+  "id": "D07",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "TTE.PA (TotalEnergies) had a negative return of -1.68297% on 2020-03-09. The move was driven by market factors (market return of -0.94461%) and sector factors (sector return of -0.70836%). The stock's return was more in-",
+  "citations": [
+    "decompose_factor_move"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.79,
+  "tokens": 772,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

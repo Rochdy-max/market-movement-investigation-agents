@@ -1,0 +1,17 @@
+{
+  "id": "T02",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "The move for GLE.PA (GLE) on 2020-03-24 was driven by market factors with a contribution of 86.16 bps to the total return. The market return was 8.4641%, and the stock's total return was 13.4183%. The stock's beta to the",
+  "citations": [
+    "decompose_factor_move"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.6532,
+  "tokens": 735,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

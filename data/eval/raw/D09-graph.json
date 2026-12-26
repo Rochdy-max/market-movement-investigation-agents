@@ -1,0 +1,15 @@
+{
+  "id": "D09",
+  "arm": "graph",
+  "prediction": "source_failure",
+  "summary": "DSY.PA on 2022-01-20 moved -9.00% (-81.00 bps), but investigation stopped safely due to a tool/source failure.",
+  "citations": [],
+  "status": "source_failure",
+  "alert": true,
+  "fixed": true,
+  "seconds": 0.3133,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 3,
+  "api_usd": 0
+}

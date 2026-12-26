@@ -1,0 +1,15 @@
+{
+  "id": "T15",
+  "arm": "graph",
+  "prediction": "data_quality_problem",
+  "summary": "Detected confirmed data-quality problem for DSY.PA on 2024-07-10 (missing_trading_day); reported move +0.00% should not be treated as a genuine market shock.",
+  "citations": [],
+  "status": "complete",
+  "alert": true,
+  "fixed": false,
+  "seconds": 0.0217,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 1,
+  "api_usd": 0
+}

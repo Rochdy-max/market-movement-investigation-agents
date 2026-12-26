@@ -1,0 +1,17 @@
+{
+  "id": "D03",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "Sanofi (SAN.PA) experienced a negative return of -215.37 basis points (bps) on October 27, 2023, driven primarily by idiosyncratic factors. The move was triggered by a guidance update from Sanofi, which lowered its 2024/",
+  "citations": [
+    "NEWS-2023-10-27-SAN-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 8.2268,
+  "tokens": 1556,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

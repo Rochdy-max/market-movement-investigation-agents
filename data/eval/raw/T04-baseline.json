@@ -1,0 +1,17 @@
+{
+  "id": "T04",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "BNP.PA (Bank of France) experienced a negative return of -6.27% on 2023-03-13, driven by sector-wide financials weakness and market sentiment. The move was primarily attributed to rapid shifts in sovereign yields and dep",
+  "citations": [
+    "NEWS-2023-03-13-FIN-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 6.9418,
+  "tokens": 1057,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

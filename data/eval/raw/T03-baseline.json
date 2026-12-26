@@ -1,0 +1,18 @@
+{
+  "id": "T03",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "STMPA.PA (SAP) had a negative return of -3.87% on 2022-02-24. The move was driven by market conditions (market component: -5.91%) with a small idiosyncratic residual (0.023%). The stock's sector (Technology) underpermed,",
+  "citations": [
+    "decompose_factor_move",
+    "metrics"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 5.7008,
+  "tokens": 739,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

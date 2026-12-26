@@ -1,0 +1,17 @@
+{
+  "id": "D06",
+  "arm": "baseline",
+  "prediction": "data_quality_problem",
+  "summary": "The data quality check indicates a critical fault with the ticker ACA.PA (French stock) showing a scale_unit_error with an extreme close price ratio of 100.00x vs prior session. This is a confirmed fault (status: 'confir",
+  "citations": [
+    "check_data_quality"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 4.7526,
+  "tokens": 779,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

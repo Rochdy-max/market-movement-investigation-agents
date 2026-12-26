@@ -1,0 +1,18 @@
+{
+  "id": "T23",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "TTE.PA (TotalEnergies) shows a negative return of -0.094311 (approx -9.43%) as of 2024-10-02. The move is primarily driven by idiosyncratic factors (-108 bps) with a market component of 0.002084 (0.2084%) and sector (Oil",
+  "citations": [
+    "decompose_factor_move",
+    "metrics"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 11.6285,
+  "tokens": 1533,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

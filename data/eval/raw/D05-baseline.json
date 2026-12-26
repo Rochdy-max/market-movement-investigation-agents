@@ -1,0 +1,17 @@
+{
+  "id": "D05",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "TTE.PA (TotalEnergies) had a zero volume trade with identical close price to previous day (stale feed) on 2021-06-03. This triggered a stale price rule, causing the stock to be marked as stale. The market component of 0.",
+  "citations": [
+    "check_data_quality"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 5.0878,
+  "tokens": 760,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

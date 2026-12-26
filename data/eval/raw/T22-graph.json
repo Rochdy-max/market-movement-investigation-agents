@@ -1,0 +1,15 @@
+{
+  "id": "T22",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "CAP.PA returned -9.00%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.6009,
+  "tokens": 860,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

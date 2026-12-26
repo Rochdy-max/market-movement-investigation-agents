@@ -1,0 +1,15 @@
+{
+  "id": "D02",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "TTE.PA returned -4.75%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": false,
+  "seconds": 4.8094,
+  "tokens": 1025,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

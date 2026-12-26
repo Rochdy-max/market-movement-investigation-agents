@@ -1,0 +1,17 @@
+{
+  "id": "T10",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "ENGI.PA (Energy) shows a negative return of -0.094311 (94.311 bps) on 2024-06-11. The move is driven by idiosyncratic factors (-0.09564) with minimal market component (0.002178). The company's recent guidance cut (2024-0",
+  "citations": [
+    "NEWS-2024-06-11-ENGI"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 10.3726,
+  "tokens": 1527,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

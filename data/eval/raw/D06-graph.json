@@ -1,0 +1,15 @@
+{
+  "id": "D06",
+  "arm": "graph",
+  "prediction": "data_quality_problem",
+  "summary": "Detected confirmed data-quality problem for ACA.PA on 2022-01-12 (scale_unit_error); reported move +9900.00% should not be treated as a genuine market shock.",
+  "citations": [],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 0.0132,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 1,
+  "api_usd": 0
+}

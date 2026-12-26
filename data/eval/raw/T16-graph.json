@@ -1,0 +1,15 @@
+{
+  "id": "T16",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "BNP.PA returned -11.48%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": true,
+  "seconds": 10.2418,
+  "tokens": 1122,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

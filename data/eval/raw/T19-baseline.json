@@ -1,0 +1,18 @@
+{
+  "id": "T19",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "The move for ERF.PA (Eurifrance) on 2024-08-14 is driven by idiosyncratic factors with a contribution of 54 bps. The market component is negative (-0.3707%), but the dominant driver is idiosyncratic (0.090232%). The move",
+  "citations": [
+    "NEWS-2023-10-27-SAN-01",
+    "NEWS-2023-10-28-SAN-LATE"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 11.0356,
+  "tokens": 1581,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

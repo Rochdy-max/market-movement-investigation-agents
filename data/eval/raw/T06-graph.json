@@ -1,0 +1,15 @@
+{
+  "id": "T06",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "DSY.PA returned +5.10%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.5901,
+  "tokens": 920,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

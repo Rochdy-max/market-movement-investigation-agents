@@ -1,3 +1,9 @@
 {
-  "notes": "Placeholder for annotated evaluation cases (>=30 required, split dev/test). Populate in M3."
+  "protocol": "README.md",
+  "cases": "cases.csv",
+  "dev": 12,
+  "test": 24,
+  "raw": "raw/",
+  "results": "results.csv",
+  "notebook": "../../evaluation.ipynb"
 }
