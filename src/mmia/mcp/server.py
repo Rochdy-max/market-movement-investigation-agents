@@ -6,9 +6,7 @@ tool boundary with inspectable inputs and outputs.
 
 from __future__ import annotations
 
-from collections import Counter
 from datetime import date, datetime, timezone
-import math
 import os
 from pathlib import Path
 import re
@@ -16,6 +14,7 @@ import re
 from mcp.server import MCPServer
 import pandas as pd
 
+from ..config import Settings
 from ..data.portfolio_db import get_positions
 from ..data.snapshot import load_corporate_actions, load_news, load_prices
 from ..detection.data_quality import check_data_quality as dq_check
@@ -23,15 +22,14 @@ from ..detection.quantitative import (
     compute_anomaly_metrics as quant_metrics,
     decompose_factor_move as quant_decompose,
 )
+from ..providers.embeddings import get_embedding_provider
+from ..rag.hybrid import search_news_hybrid
 
 server = MCPServer("Market Movement Investigation Tools")
 
-STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is",
-    "it", "of", "on", "or", "the", "to", "was", "with", "after", "amid", "into",
-}
 _TICKER_RE = re.compile(r"^[A-Z0-9^._-]{1,20}$")
 _DOC_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_ALLOWED_MODES = frozenset({"auto", "hybrid", "bm25", "dense"})
 
 
 def _snapshot_dir() -> Path:
@@ -42,12 +40,13 @@ def _portfolio_db() -> Path:
     return Path(os.getenv("MMIA_PORTFOLIO_DB", "data/portfolio.db")).resolve()
 
 
-def _tokens(text: str) -> list[str]:
-    return [
-        tok
-        for tok in re.findall(r"[a-z0-9_]+", text.lower())
-        if len(tok) > 1 and tok not in STOP_WORDS
-    ]
+def _embed_cache_dir(settings: Settings, snap_dir: Path) -> Path | None:
+    override = os.getenv("MMIA_EMBED_CACHE_DIR", "").strip()
+    if override:
+        return Path(override).resolve()
+    if snap_dir == settings.resolved_snapshot_dir():
+        return Path(".cache/mmia_embeddings").resolve()
+    return None
 
 
 def _parse_cutoff(cutoff_ts: str) -> datetime:
@@ -156,58 +155,46 @@ def search_news_snapshot(
     ticker: str = "",
     sector: str = "",
     top_k: int = 5,
+    mode: str = "auto",
 ) -> dict:
-    """Search timestamped news snapshot with strict published_at <= cutoff_ts filtering."""
+    """Search timestamped news with strict published_at <= cutoff_ts and hybrid BM25+dense RRF."""
     if not query.strip() or len(query) > 300:
         raise ValueError("query must contain 1-300 characters")
     if not 1 <= top_k <= 10:
         raise ValueError("top_k must be between 1 and 10")
+    normalized_mode = mode.strip().lower()
+    if normalized_mode not in _ALLOWED_MODES:
+        raise ValueError(f"mode must be one of {sorted(_ALLOWED_MODES)}")
+
     cutoff = _parse_cutoff(cutoff_ts)
-    articles = [a for a in load_news(_snapshot_dir()) if a.published_at <= cutoff]
-    q_terms = set(_tokens(query))
+    snap_dir = _snapshot_dir()
+    articles = load_news(snap_dir)
+    settings = Settings()
 
-    # Simple BM25-inspired lexical scoring with ticker/sector boosting
-    doc_freq: Counter[str] = Counter()
-    doc_tokens: dict[str, list[str]] = {}
-    for art in articles:
-        toks = _tokens(f"{art.headline} {art.body} {art.sector} {' '.join(art.issuer_tickers)}")
-        doc_tokens[art.doc_id] = toks
-        for term in set(toks):
-            doc_freq[term] += 1
+    emb_provider = None
+    init_error = ""
+    if normalized_mode in ("auto", "hybrid", "dense"):
+        try:
+            emb_provider = get_embedding_provider(settings)
+        except Exception as exc:
+            init_error = f"{type(exc).__name__}: {exc}"
 
-    n_docs = max(len(articles), 1)
-    ranked: list[dict] = []
-    for art in articles:
-        # Respect soft relevance matching: ticker match, sector match, or query overlap
-        ticker_hit = bool(ticker and ticker in art.issuer_tickers)
-        sector_hit = bool(sector and art.sector.lower() == sector.lower())
-        toks = doc_tokens[art.doc_id]
-        counts = Counter(toks)
-        lex_score = 0.0
-        for term in q_terms:
-            tf = counts[term]
-            if tf > 0:
-                idf = math.log(1.0 + (n_docs - doc_freq[term] + 0.5) / (doc_freq[term] + 0.5))
-                lex_score += idf * (tf / (tf + 1.2))
-        total_score = lex_score + (2.0 if ticker_hit else 0.0) + (0.8 if sector_hit else 0.0)
-        if ticker_hit or sector_hit or lex_score > 0.0:
-            ranked.append(
-                {
-                    "doc_id": art.doc_id,
-                    "published_at": art.published_at.isoformat(),
-                    "source": art.source,
-                    "headline": art.headline,
-                    "snippet": art.body[:400],
-                    "score": round(total_score, 4),
-                    "issuer_tickers": art.issuer_tickers,
-                    "sector": art.sector,
-                    "event_type": art.event_type,
-                    "reliability_tag": art.reliability_tag,
-                }
-            )
-
-    ranked.sort(key=lambda r: (-r["score"], r["doc_id"]))
-    return {"cutoff_ts": cutoff.isoformat(), "results": ranked[:top_k]}
+    response = search_news_hybrid(
+        articles,
+        query=query,
+        cutoff=cutoff,
+        ticker=ticker,
+        sector=sector,
+        top_k=top_k,
+        embedding_provider=emb_provider,
+        mode=normalized_mode,  # type: ignore[arg-type]
+        cache_dir=_embed_cache_dir(settings, snap_dir),
+    )
+    if init_error and not response.fallback_reason:
+        response.fallback_reason = init_error
+        if response.retrieval_mode == "bm25_only":
+            response.retrieval_mode = "bm25_fallback"
+    return response.to_dict()
 
 
 @server.tool()

@@ -38,3 +38,14 @@ def test_grounding_rejects_hallucinated_number_and_unknown_citation():
     assert audit.passed is False
     assert "-42.5%" in audit.ungrounded_numbers
     assert "NEWS-FAKE-999" in audit.invalid_doc_ids
+
+
+def test_grounding_still_rejects_ungrounded_percent_after_index_name():
+    tool_results = [{"tool": "compute_anomaly_metrics", "result": {"market_return": -0.01}}]
+    audit = verify_numerical_grounding(
+        "The CAC 40 fell 40% during the session.",
+        tool_results,
+        allowed_doc_ids=set(),
+    )
+    assert audit.passed is False
+    assert "40%" in audit.ungrounded_numbers

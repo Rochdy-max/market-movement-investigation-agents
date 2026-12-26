@@ -55,7 +55,7 @@ async def _run_investigation(as_of_date: str, provider_name: str | None = None) 
     total_cost = 0.0
 
     t_run = time.perf_counter()
-    async with mcp_connect(snap_dir, db_path) as client:
+    async with mcp_connect(snap_dir, db_path, settings=settings) as client:
         for anomaly in flagged:
             tools = ToolRegistry(
                 client,
@@ -158,7 +158,9 @@ def main() -> None:
         out = fetch_yahoo_snapshot(Path(args.output), start=args.start, end=args.end)
         print(f"Yahoo snapshot saved: {out}")
     elif args.command == "list-tools":
-        tools = asyncio.run(mcp_list_tools(settings.resolved_snapshot_dir(), settings.resolved_portfolio_db()))
+        tools = asyncio.run(
+            mcp_list_tools(settings.resolved_snapshot_dir(), settings.resolved_portfolio_db(), settings=settings)
+        )
         print(json.dumps(tools, indent=2))
     elif args.command == "detect":
         positions = get_positions(settings.resolved_portfolio_db(), args.date)

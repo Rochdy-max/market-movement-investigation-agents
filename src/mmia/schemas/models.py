@@ -72,6 +72,10 @@ class NewsEvidence(BaseModel):
     headline: str
     snippet: str
     score: float
+    bm25_score: float | None = None
+    dense_score: float | None = None
+    rrf_score: float | None = None
+    retrieval_mode: str = ""
     issuer_tickers: list[str] = Field(default_factory=list)
     sector: str = ""
     event_type: str = "general"
