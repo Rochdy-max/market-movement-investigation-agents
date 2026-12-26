@@ -25,3 +25,4 @@ class InvestigationState(TypedDict, total=False):
     estimated_cost_usd: float
     visited_nodes: list[str]
     transitions: list[dict[str, str]]
+    route: str

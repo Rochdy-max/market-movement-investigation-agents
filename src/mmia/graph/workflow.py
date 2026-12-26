@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
 from ..observability.tracing import Tracer
 from ..providers.base import LLMProvider
@@ -13,6 +14,7 @@ from ..schemas import (
     DataQualityReport,
     DataQualityStatus,
     FactorDecomposition,
+    HumanReviewStatus,
     InvestigationNote,
     NewsEvidence,
     RootCause,
@@ -50,19 +52,31 @@ def build_investigation_graph(
     tracer: Tracer,
     *,
     max_revisions: int = 1,
+    enable_hitl: bool = False,
+    checkpointer: Any | None = None,
 ) -> Any:
     """Compile a LangGraph StateGraph for investigating one flagged equity movement."""
+    if enable_hitl and checkpointer is None:
+        raise ValueError("A LangGraph checkpointer is required when HITL is enabled.")
 
     async def node_data_quality(state: InvestigationState) -> dict[str, Any]:
         visited = _mark_node(state, "data_quality", tracer)
         try:
             dq = await run_check_data_quality(tools, state["ticker"], state["as_of_date"])
             tracer.record("node_finished", node="data_quality", status=dq.status.value, ticker=state["ticker"])
-            return {"data_quality": dq.model_dump(mode="json"), "visited_nodes": visited}
+            return {
+                "data_quality": dq.model_dump(mode="json"),
+                "visited_nodes": visited,
+                "transitions": _record_edge(state, START, "data_quality", "investigation_started", tracer),
+            }
         except Exception as exc:
             err = f"{type(exc).__name__}: {exc}"
             tracer.record("node_finished", node="data_quality", status="error", error=err)
-            return {"source_error": err, "visited_nodes": visited}
+            return {
+                "source_error": err,
+                "visited_nodes": visited,
+                "transitions": _record_edge(state, START, "data_quality", "investigation_started", tracer),
+            }
 
     async def node_market_sector(state: InvestigationState) -> dict[str, Any]:
         visited = _mark_node(state, "market_sector", tracer)
@@ -108,11 +122,16 @@ def build_investigation_graph(
             return {
                 "news_evidence": [e.model_dump(mode="json") for e in evidence],
                 "visited_nodes": visited,
+                "transitions": _record_edge(state, "issuer_news", "synthesize", "news_retrieved", tracer),
             }
         except Exception as exc:
             err = f"{type(exc).__name__}: {exc}"
             tracer.record("node_finished", node="issuer_news", status="error", error=err)
-            return {"source_error": err, "visited_nodes": visited}
+            return {
+                "source_error": err,
+                "visited_nodes": visited,
+                "transitions": _record_edge(state, "issuer_news", "synthesize", "news_retrieval_failed", tracer),
+            }
 
     async def node_synthesize(state: InvestigationState) -> dict[str, Any]:
         visited = _mark_node(state, "synthesize", tracer)
@@ -166,6 +185,7 @@ def build_investigation_graph(
             "completion_tokens": c_tok,
             "estimated_cost_usd": cost,
             "visited_nodes": visited,
+            "transitions": _record_edge(state, "synthesize", "verify_grounding", "note_synthesized", tracer),
         }
 
     async def node_verify_grounding(state: InvestigationState) -> dict[str, Any]:
@@ -206,26 +226,92 @@ def build_investigation_graph(
             "visited_nodes": visited,
         }
 
-    def route_after_dq(state: InvestigationState) -> str:
+    def node_route_after_dq(state: InvestigationState) -> dict[str, Any]:
         if state.get("source_error"):
-            return "synthesize"
-        dq = state.get("data_quality") or {}
-        if dq.get("status") == DataQualityStatus.CONFIRMED_FAULT.value:
-            return "synthesize"
-        return "market_sector"
+            destination, reason = "synthesize", "data_quality_check_failed"
+        elif (state.get("data_quality") or {}).get("status") == DataQualityStatus.CONFIRMED_FAULT.value:
+            destination, reason = "synthesize", "confirmed_data_quality_fault"
+        else:
+            destination, reason = "market_sector", "data_quality_acceptable"
+        return {
+            "route": destination,
+            "transitions": _record_edge(state, "data_quality", destination, reason, tracer),
+        }
 
-    def route_after_market(state: InvestigationState) -> str:
+    def node_route_after_market(state: InvestigationState) -> dict[str, Any]:
         if state.get("source_error"):
-            return "synthesize"
-        return "issuer_news"
+            destination, reason = "synthesize", "factor_decomposition_failed"
+        else:
+            factors = state.get("factors") or {}
+            driver = factors.get("dominant_driver")
+            if driver in {"market", "sector"}:
+                destination, reason = "synthesize", f"pure_{driver}_driver"
+            else:
+                destination, reason = "issuer_news", f"{driver or 'unknown'}_driver_needs_news"
+        return {
+            "route": destination,
+            "transitions": _record_edge(state, "market_sector", destination, reason, tracer),
+        }
 
-    def route_after_verify(state: InvestigationState) -> str:
+    def node_route_after_verify(state: InvestigationState) -> dict[str, Any]:
         grounding = state.get("grounding") or {}
         if grounding.get("passed", False):
-            return END
-        if int(state.get("revision_count", 0)) < int(state.get("max_revisions", max_revisions)):
-            return "synthesize"
-        return END
+            destination, reason = "human_review", "grounding_passed"
+        elif int(state.get("revision_count", 0)) < int(state.get("max_revisions", max_revisions)):
+            destination, reason = "synthesize", "grounding_failed_retry_available"
+        else:
+            destination, reason = "human_review", "grounding_failed_retries_exhausted"
+        return {
+            "route": destination,
+            "transitions": _record_edge(state, "verify_grounding", destination, reason, tracer),
+        }
+
+    async def node_human_review(state: InvestigationState) -> dict[str, Any]:
+        note = InvestigationNote.model_validate(state["note"])
+        if enable_hitl:
+            decision = interrupt(
+                {
+                    "ticker": state["ticker"],
+                    "note": note.model_dump(mode="json"),
+                    "allowed_decisions": [
+                        HumanReviewStatus.APPROVED.value,
+                        HumanReviewStatus.EDITED.value,
+                        HumanReviewStatus.REJECTED.value,
+                        HumanReviewStatus.ESCALATED.value,
+                    ],
+                }
+            )
+            if not isinstance(decision, dict):
+                raise ValueError("HITL response must be an object containing a decision.")
+            try:
+                status = HumanReviewStatus(decision["decision"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError("HITL decision must be approved, edited, rejected, or escalated.") from exc
+            if status == HumanReviewStatus.PENDING:
+                raise ValueError("HITL decision cannot remain pending.")
+            comment = decision.get("comment", "")
+            if not isinstance(comment, str):
+                raise ValueError("HITL comment must be a string.")
+            if status == HumanReviewStatus.EDITED:
+                summary = decision.get("summary")
+                if not isinstance(summary, str) or not summary.strip():
+                    raise ValueError("An edited review must provide a non-empty summary.")
+                note.summary = summary
+            note.review_status = status
+            note.human_comment = comment
+
+        tracer.record(
+            "human_review",
+            ticker=state["ticker"],
+            review_status=note.review_status.value,
+        )
+        return {
+            "note": note.model_dump(mode="json"),
+            "transitions": _record_edge(state, "human_review", END, "review_complete", tracer),
+        }
+
+    def route_for(state: InvestigationState) -> str:
+        return state["route"]
 
     graph = StateGraph(InvestigationState)
     graph.add_node("data_quality", node_data_quality)
@@ -233,23 +319,29 @@ def build_investigation_graph(
     graph.add_node("issuer_news", node_issuer_news)
     graph.add_node("synthesize", node_synthesize)
     graph.add_node("verify_grounding", node_verify_grounding)
+    graph.add_node("route_after_dq", node_route_after_dq)
+    graph.add_node("route_after_market", node_route_after_market)
+    graph.add_node("route_after_verify", node_route_after_verify)
+    graph.add_node("human_review", node_human_review)
 
     graph.add_edge(START, "data_quality")
+    graph.add_edge("data_quality", "route_after_dq")
     graph.add_conditional_edges(
-        "data_quality",
-        route_after_dq,
-        {"synthesize": "synthesize", "market_sector": "market_sector"},
+        "route_after_dq", route_for, {"synthesize": "synthesize", "market_sector": "market_sector"}
     )
+    graph.add_edge("market_sector", "route_after_market")
     graph.add_conditional_edges(
-        "market_sector",
-        route_after_market,
+        "route_after_market",
+        route_for,
         {"synthesize": "synthesize", "issuer_news": "issuer_news"},
     )
     graph.add_edge("issuer_news", "synthesize")
     graph.add_edge("synthesize", "verify_grounding")
+    graph.add_edge("verify_grounding", "route_after_verify")
     graph.add_conditional_edges(
-        "verify_grounding",
-        route_after_verify,
-        {"synthesize": "synthesize", END: END},
+        "route_after_verify",
+        route_for,
+        {"synthesize": "synthesize", "human_review": "human_review"},
     )
-    return graph.compile()
+    graph.add_edge("human_review", END)
+    return graph.compile(checkpointer=checkpointer)
