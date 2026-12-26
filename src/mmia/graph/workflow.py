@@ -54,6 +54,7 @@ def build_investigation_graph(
     max_revisions: int = 1,
     enable_hitl: bool = False,
     checkpointer: Any | None = None,
+    retrieval_mode: str = "auto",
 ) -> Any:
     """Compile a LangGraph StateGraph for investigating one flagged equity movement."""
     if enable_hitl and checkpointer is None:
@@ -107,6 +108,7 @@ def build_investigation_graph(
                 cutoff_ts=state["cutoff_ts"],
                 query=query,
                 top_k=5,
+                mode=retrieval_mode,
             )
             last_res = tools.tool_results[-1]["result"] if tools.tool_results else {}
             tracer.record(

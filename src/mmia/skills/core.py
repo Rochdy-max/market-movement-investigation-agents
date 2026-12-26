@@ -119,7 +119,11 @@ def deterministic_synthesis(
 
     # Filter out obvious rumor / low-reliability items for issuer attribution
     confirmed_issuer_news = [
-        n for n in news if anomaly.ticker in n.issuer_tickers and n.reliability_tag == "confirmed"
+        n
+        for n in news
+        if anomaly.ticker in n.issuer_tickers
+        and n.reliability_tag == "confirmed"
+        and n.event_type not in {"sector", "macro"}
     ]
     sector_news = [n for n in news if n.event_type == "sector" and n.reliability_tag == "confirmed"]
     macro_news = [n for n in news if n.event_type == "macro"]
