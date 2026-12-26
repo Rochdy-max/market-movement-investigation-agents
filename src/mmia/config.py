@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     openai_output_cost_per_1m: float = 0.0
 
     # LangSmith (optional, disabled by default for offline runs)
+    langsmith_tracing: bool | None = None
+    langsmith_api_key: str = Field(default="", repr=False)
+    langsmith_project: str = ""
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
     langchain_tracing_v2: bool = False
     langchain_api_key: str = ""
     langchain_project: str = "market-movement-investigation-agents"

@@ -39,11 +39,12 @@ class OllamaProvider:
         body: dict[str, object] = {
             "model": self.model,
             "stream": False,
+            "think": False,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
-            "options": {"temperature": temperature},
+            "options": {"temperature": temperature, "num_predict": 1536},
         }
         if schema is not None:
             body["format"] = schema

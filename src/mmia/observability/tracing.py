@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
-import os
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from langsmith import Client, tracing_context
+
 from ..config import Settings
 
-
-REDACTED_KEYS = {"api_key", "openai_api_key", "langchain_api_key", "authorization", "token", "secret"}
+REDACTED_KEYS = {
+    "langsmith_api_key",
+    "api_key",
+    "openai_api_key",
+    "langchain_api_key",
+    "authorization",
+    "token",
+    "secret",
+}
 
 
 def _redact(value: Any) -> Any:
@@ -34,7 +43,7 @@ class Tracer:
 
     def record(self, event: str, **details: Any) -> dict[str, Any]:
         row = {
-            "time": datetime.now(timezone.utc).isoformat(),
+            "time": datetime.now(UTC).isoformat(),
             "run_id": self.run_id,
             "event": event,
             **_redact(details),
@@ -45,12 +54,41 @@ class Tracer:
         return row
 
 
-def configure_langsmith(settings: Settings) -> bool:
-    """Enable LangSmith tracing only when explicitly configured; never fail offline runs."""
-    if settings.langchain_tracing_v2 and settings.langchain_api_key:
-        os.environ["LANGCHAIN_TRACING_V2"] = "true"
-        os.environ["LANGCHAIN_API_KEY"] = settings.langchain_api_key
-        os.environ["LANGCHAIN_PROJECT"] = settings.langchain_project
-        return True
-    os.environ["LANGCHAIN_TRACING_V2"] = "false"
-    return False
+@contextmanager
+def configure_langsmith(settings: Settings, provider: str, tracer: Tracer):
+    """Scope tracing to this run. Offline replay overrides ambient tracing flags."""
+    enabled = settings.langsmith_tracing
+    if enabled is None:
+        enabled = settings.langchain_tracing_v2
+    key = settings.langsmith_api_key or settings.langchain_api_key
+    project = settings.langsmith_project or settings.langchain_project
+    client = None
+    status = "disabled"
+    if provider == "replay":
+        status = "offline"
+    elif enabled and not key:
+        status = "missing_key"
+    elif enabled:
+        try:
+            client = Client(
+                api_key=key,
+                api_url=settings.langsmith_endpoint,
+                hide_inputs=True,
+                hide_outputs=True,
+            )
+            status = "configured"
+        except (ValueError, RuntimeError, OSError):
+            status = "client_error"
+    tracer.record("langsmith", status=status, project=project)
+    with tracing_context(
+        enabled=client is not None,
+        client=client,
+        project_name=project,
+        metadata={"mmia_run_id": tracer.run_id, "engine": provider},
+    ):
+        yield
+    if client is not None:
+        try:
+            client.flush()
+        except (RuntimeError, ValueError, OSError):
+            tracer.record("langsmith_flush_error")

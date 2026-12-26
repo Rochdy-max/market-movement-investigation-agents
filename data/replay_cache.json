@@ -1,1 +1,14 @@
-{}
+{
+  "0215fa500777ed22832283a97edd97194d3a8a7ce2c72fee19c300a22ea9e0fe": {
+    "completion_tokens": 110,
+    "model": "qwen3:4b",
+    "prompt_tokens": 793,
+    "text": "{\n  \"root_cause\": \"market_effect\",\n  \"confidence\": 0.0130427631578947,\n  \"summary\": \"Market component drives the move with 0.000793 return contribution, but low plausibility due to small market return (0.001887) and high z-score (0.257) indicating weak market influence.\",\n  \"cited_doc_ids\": []\n}"
+  },
+  "bb7d76874d59ab92ee63cc9df9c61809c81999e21c8a611a7fc96f7db1ee26e7": {
+    "completion_tokens": 107,
+    "model": "qwen3:4b",
+    "prompt_tokens": 972,
+    "text": "{\n  \"root_cause\": \"issuer_event\",\n  \"confidence\": 0.9,\n  \"summary\": \"Sanofi's 2024 profit margin outlook was lowered due to increased R&D spending in immunology, as confirmed by a reliable news source.\",\n  \"cited_doc_ids\": [\"NEWS-2023-10-27-SAN-01\"],\n  \"uncertainty_note\": \"Causality remains uncertain per specialist assessments.\"\n}"
+  }
+}

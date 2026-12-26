@@ -32,7 +32,7 @@ def render_markdown(report: DailyReport) -> str:
                 "",
                 note.summary,
                 "",
-                f"- **Status:** `{note.status}` | **Grounding passed:** `{grounding_ok}` | **Review:** `{note.review_status.value}`",
+                f"- **Synthesis:** `{note.synthesis_mode}` | **Status:** `{note.status}` | **Grounding passed:** `{grounding_ok}` | **Review:** `{note.review_status.value}`",
             ]
         )
         if note.cited_doc_ids:
