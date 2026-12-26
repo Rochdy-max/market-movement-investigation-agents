@@ -213,3 +213,85 @@ def load_report(db_path: Path, run_id: str) -> DailyReport | None:
     if not row:
         return None
     return DailyReport.model_validate(json.loads(str(row["payload_json"])))
+
+
+def list_reports(
+    db_path: Path,
+    *,
+    as_of_date: str | None = None,
+    limit: int = 50,
+) -> list[DailyReport]:
+    if limit < 1:
+        raise ValueError("limit must be a positive integer")
+    with _connect(db_path) as conn:
+        conn.executescript(SCHEMA_SQL)
+        if as_of_date:
+            rows = conn.execute(
+                """
+                SELECT payload_json FROM reports
+                WHERE as_of_date = ?
+                ORDER BY generated_at DESC
+                LIMIT ?
+                """,
+                (as_of_date, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT payload_json FROM reports ORDER BY generated_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+    return [DailyReport.model_validate(json.loads(str(row["payload_json"]))) for row in rows]
+
+
+def submit_human_review(
+    db_path: Path,
+    run_id: str,
+    ticker: str,
+    status: HumanReviewStatus,
+    *,
+    comment: str = "",
+    reviewer: str = "analyst",
+    summary: str | None = None,
+) -> DailyReport:
+    if status == HumanReviewStatus.PENDING:
+        raise ValueError("A submitted review cannot remain pending.")
+    if status == HumanReviewStatus.EDITED and not (summary and summary.strip()):
+        raise ValueError("An edited review requires a non-empty summary.")
+
+    with _connect(db_path) as conn:
+        conn.executescript(SCHEMA_SQL)
+        row = conn.execute(
+            "SELECT payload_json FROM reports WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()
+        if not row:
+            raise KeyError(f"Report not found: {run_id}")
+        report = DailyReport.model_validate(json.loads(str(row["payload_json"])))
+        matching_notes = [note for note in report.investigations if note.ticker == ticker]
+        if len(matching_notes) != 1:
+            raise ValueError(f"Expected exactly one investigation for {ticker} in report {run_id}.")
+        note = matching_notes[0]
+        note.review_status = status
+        note.human_comment = comment
+        if status == HumanReviewStatus.EDITED:
+            note.summary = summary.strip()
+
+        conn.execute(
+            "UPDATE reports SET payload_json = ? WHERE run_id = ?",
+            (report.model_dump_json(), run_id),
+        )
+        conn.execute(
+            """
+            INSERT INTO human_reviews (run_id, ticker, status, comment, reviewer, reviewed_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id,
+                ticker,
+                status.value,
+                comment,
+                reviewer,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+    return report

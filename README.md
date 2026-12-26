@@ -61,6 +61,23 @@ LLAMA_MODELS_DIR=../../../TD4/lab-06-advanced-rag-graphrag/models \
 
 > **Never commit `.env` or API keys.**
 
+### Streamlit demo (M4)
+
+Install the optional UI dependencies and initialize the local demo data before starting
+the dashboard:
+
+```bash
+python -m pip install -e ".[ui]"
+mmia init-data
+streamlit run src/mmia/ui/app.py
+```
+
+The app provides portfolio valuation, deterministic anomaly detection, JSONL graph
+traces, report review (including edited summaries), and an explicit offline replay
+action. Review decisions are saved to the local SQLite database and appended to review
+history. Replay uses the `replay` provider and does not make model API calls. The
+notebook demo is available at `notebooks/01_demo_investigation.ipynb`.
+
 ## CLI commands
 
 ```powershell
