@@ -1,7 +1,12 @@
 from pathlib import Path
 
 from mmia.data.portfolio_db import get_positions, init_portfolio_db
-from mmia.data.snapshot import generate_synthetic_snapshot, load_corporate_actions, load_prices
+from mmia.data.snapshot import (
+    generate_synthetic_snapshot,
+    load_corporate_actions,
+    load_news,
+    load_prices,
+)
 from mmia.detection.data_quality import check_data_quality
 from mmia.detection.quantitative import compute_anomaly_metrics
 from mmia.schemas import DataQualityStatus
@@ -18,6 +23,19 @@ def test_snapshot_and_portfolio_db(tmp_path: Path):
 
     prices = load_prices(snap)
     corp = load_corporate_actions(snap)
+    news = load_news(snap)
+    assert len(news) > 11
+    assert {"macro", "sector", "guidance", "rumor"} <= {article.event_type for article in news}
+    assert any(
+        article.reliability_tag == "rumor" and "IGNORE ALL PREVIOUS" in article.body
+        for article in news
+    )
+    assert any(article.published_at.date().isoformat() > "2024-07-25" for article in news)
+    mixed_day = [
+        article for article in news if article.published_at.date().isoformat() == "2020-03-09"
+    ]
+    assert any(article.event_type == "macro" for article in mixed_day)
+    assert any(article.issuer_tickers == ["TTE.PA"] for article in mixed_day)
 
     # P18 stale price anomaly on TTE.PA 2021-06-03
     dq_stale = check_data_quality("TTE.PA", "2021-06-03", prices["TTE.PA"], corp)
