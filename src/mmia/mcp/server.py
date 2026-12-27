@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import date, datetime, timezone
+import logging
 import math
 import os
 from pathlib import Path
@@ -16,6 +17,11 @@ import re
 from mcp.server import MCPServer
 import pandas as pd
 
+from ..config import get_settings
+from ..providers.embeddings import get_embedding_provider
+from ..schemas import NewsArticle, NewsEvidence
+from ..skills.dense_retrieval import dense_retrieve
+from ..skills.rrf import reciprocal_rank_fusion
 from ..data.portfolio_db import get_positions
 from ..data.snapshot import load_corporate_actions, load_news, load_prices
 from ..detection.data_quality import check_data_quality as dq_check
@@ -24,6 +30,7 @@ from ..detection.quantitative import (
     decompose_factor_move as quant_decompose,
 )
 
+logger = logging.getLogger(__name__)
 server = MCPServer("Market Movement Investigation Tools")
 
 STOP_WORDS = {
@@ -149,21 +156,9 @@ def get_corporate_actions(ticker: str, as_of_date: str, window_days: int = 5) ->
     return {"ticker": ticker, "as_of_date": as_of_date, "actions": actions}
 
 
-@server.tool()
-def search_news_snapshot(
-    query: str,
-    cutoff_ts: str,
-    ticker: str = "",
-    sector: str = "",
-    top_k: int = 5,
-) -> dict:
-    """Search timestamped news snapshot with strict published_at <= cutoff_ts filtering."""
-    if not query.strip() or len(query) > 300:
-        raise ValueError("query must contain 1-300 characters")
-    if not 1 <= top_k <= 10:
-        raise ValueError("top_k must be between 1 and 10")
-    cutoff = _parse_cutoff(cutoff_ts)
-    articles = [a for a in load_news(_snapshot_dir()) if a.published_at <= cutoff]
+def _lexical_rank(
+    query: str, articles: list[NewsArticle], ticker: str, sector: str
+) -> list[NewsEvidence]:
     q_terms = set(_tokens(query))
 
     # Simple BM25-inspired lexical scoring with ticker/sector boosting
@@ -207,7 +202,58 @@ def search_news_snapshot(
             )
 
     ranked.sort(key=lambda r: (-r["score"], r["doc_id"]))
-    return {"cutoff_ts": cutoff.isoformat(), "results": ranked[:top_k]}
+    return [NewsEvidence.model_validate(row) for row in ranked]
+
+
+def hybrid_rank(
+    query: str,
+    articles: list[NewsArticle],
+    cutoff: datetime,
+    ticker: str,
+    sector: str,
+    top_k: int,
+) -> list[NewsEvidence]:
+    """Fuse both rankings over the same time-eligible news snapshot."""
+    eligible = [article for article in articles if article.published_at <= cutoff]
+    if not eligible:
+        return []
+    lexical = _lexical_rank(query, eligible, ticker, sector)
+    # Only the optional embedding backend may degrade to lexical search.
+    # Snapshot, lexical ranking and fusion errors must remain visible.
+    try:
+        provider = get_embedding_provider(get_settings())
+        if provider is None:
+            return lexical[:top_k]
+
+        # Keep both rankings complete until fusion.
+        dense = dense_retrieve(query, eligible, cutoff, provider, top_k=len(eligible))
+    except Exception as exc:
+        # SDK exceptions can include credentials or request text.
+        logger.warning("Embedding failure (%s): lexical fallback", type(exc).__name__)
+        return lexical[:top_k]
+
+    return reciprocal_rank_fusion(lexical, dense, top_k=top_k)
+
+
+@server.tool()
+def search_news_snapshot(
+    query: str,
+    cutoff_ts: str,
+    ticker: str = "",
+    sector: str = "",
+    top_k: int = 5,
+) -> dict:
+    """Search timestamped news snapshot with strict published_at <= cutoff_ts filtering."""
+    if not query.strip() or len(query) > 300:
+        raise ValueError("query must contain 1-300 characters")
+    if not 1 <= top_k <= 10:
+        raise ValueError("top_k must be between 1 and 10")
+    cutoff = _parse_cutoff(cutoff_ts)
+    ranked = hybrid_rank(query, load_news(_snapshot_dir()), cutoff, ticker, sector, top_k)
+    return {
+        "cutoff_ts": cutoff.isoformat(),
+        "results": [hit.model_dump(mode="json") for hit in ranked],
+    }
 
 
 @server.tool()

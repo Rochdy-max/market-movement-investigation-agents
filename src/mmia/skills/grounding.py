@@ -1,39 +1,49 @@
-"""Skill: deterministic numerical & citation grounding verifier."""
+"""Check numerical claims and document references against visible tool results."""
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
 from ..schemas import GroundingAudit, GroundingIssue
 
-_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])([+-]?\d+(?:[.,]\d+)?)\s*(%|bps)?", re.IGNORECASE)
-_CITATION_RE = re.compile(r"\[([A-Z0-9][A-Za-z0-9_-]{3,79})\]")
+_NUMBER = re.compile(
+    r"(?<![\w])([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))(?:\s*(%|bps?\b|basis points?\b))?",
+    re.I,
+)
+_CITATION = re.compile(r"\[([A-Za-z0-9_][A-Za-z0-9_.-]*)\]")
+_CONTEXT = re.compile(
+    r"\bCAC\s*40\b(?!\s*%)|\b\d{4}-\d{2}-\d{2}(?:T[\d:.+-]+Z?)?"
+    r"|^\s*\d+[.)]\s+", re.I | re.M,
+)
+_DOWN = re.compile(r"\b(?:fell|lost|dropped|declined|down|decreased|plunged|loss|drop|decline)"
+                   r"(?:\s+(?:by|of))?\s*$", re.I)
+_RATIO_FIELDS = {
+    "portfolio_weight", "weight", "market_component", "sector_component",
+    "idiosyncratic_residual", "alpha", "bounce_back", "peer_returns",
+}
 
 
-def _collect_numbers(obj: Any, bucket: list[float]) -> None:
-    if isinstance(obj, bool):
-        return
-    if isinstance(obj, (int, float)):
-        val = float(obj)
-        bucket.append(val)
-        # Also allow percentage representation of decimal ratios (e.g. -0.20 -> -20.0%)
-        if abs(val) <= 2.0:
-            bucket.append(val * 100.0)
-        return
+def _collect(obj: Any, values: dict[str, list[float]], key: str = "") -> None:
     if isinstance(obj, dict):
-        for v in obj.values():
-            _collect_numbers(v, bucket)
-        return
-    if isinstance(obj, list):
+        for name, value in obj.items():
+            _collect(value, values, key if key == "peer_returns" else name)
+    elif isinstance(obj, list):
         for item in obj:
-            _collect_numbers(item, bucket)
-
-
-def _is_date_or_year(raw: str) -> bool:
-    if re.fullmatch(r"20\d{2}", raw):
-        return True
-    return False
+            _collect(item, values, key)
+    elif isinstance(obj, (float, int)) and not isinstance(obj, bool) and math.isfinite(obj):
+        if key == "score":
+            return  # Search relevance is not a financial observation.
+        if key.endswith("_bps") or key == "bps":
+            values["bps"].append(obj)
+        elif key.endswith(("_pct", "_percent")):
+            values["%"].append(obj)
+        else:
+            values[""].append(obj)
+            if key.endswith("_return") or key == "return" or key in _RATIO_FIELDS:
+                values["%"].append(obj * 100)
+                values["bps"].append(obj * 10_000)
 
 
 def verify_numerical_grounding(
@@ -42,69 +52,48 @@ def verify_numerical_grounding(
     allowed_doc_ids: set[str],
     *,
     cited_doc_ids: list[str] | None = None,
-    rel_tol: float = 0.02,
-    abs_tol: float = 0.15,
+    rel_tol: float = 1e-9,
+    abs_tol: float = 0.005,
 ) -> GroundingAudit:
-    """Verify every reported number and cited doc_id appears in visible tool results."""
-    known_numbers: list[float] = []
+    """Check values at the report's two-decimal precision, preserving units and signs."""
+    values: dict[str, list[float]] = {"": [], "%": [], "bps": []}
     for entry in tool_results:
-        _collect_numbers(entry.get("result", entry), known_numbers)
+        _collect(entry.get("result", entry), values)
 
-    # Remove inline dates (YYYY-MM-DD) and citation brackets before scanning numeric claims
-    cleaned = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
-    cleaned = _CITATION_RE.sub(" ", cleaned)
-
-    checked: list[str] = []
-    ungrounded: list[str] = []
-    issues: list[GroundingIssue] = []
-
-    for match in _NUMBER_RE.finditer(cleaned):
-        raw_num, unit = match.group(1), (match.group(2) or "")
-        normalized = raw_num.replace(",", ".")
-        if not unit and _is_date_or_year(normalized):
-            continue
-        # Ignore small ordinal/list integers with no financial unit (e.g. "1.", "2")
-        if not unit and "." not in normalized and abs(float(normalized)) <= 5:
-            continue
-        token = f"{raw_num}{unit}"
+    citations = set(cited_doc_ids or [])
+    for label in _CITATION.findall(text):
+        if label in allowed_doc_ids or not label.upper().endswith(".PA"):
+            citations.add(label)
+    invalid = sorted(citations - allowed_doc_ids)
+    cleaned = _CONTEXT.sub(" ", _CITATION.sub(" ", text)).replace("−", "-")
+    checked, unsupported = [], []
+    for match in _NUMBER.finditer(cleaned):
+        raw, suffix = match.groups()
+        unit = "bps" if suffix and suffix != "%" else suffix or ""
+        if not unit and re.fullmatch(r"20\d{2}", raw):
+            continue  # Calendar year in a headline.
+        token = raw + (suffix or "")
         checked.append(token)
-        value = float(normalized)
-        matched = False
-        for known in known_numbers:
-            if abs(value - known) <= max(abs_tol, rel_tol * abs(known)):
-                matched = True
-                break
-            # Allow sign-insensitive mention when wording explains magnitude ("fell 8%")
-            if abs(abs(value) - abs(known)) <= max(abs_tol, rel_tol * abs(known)):
-                matched = True
-                break
-        if not matched:
-            ungrounded.append(token)
-            issues.append(
-                GroundingIssue(
-                    issue_type="ungrounded_number",
-                    detail=f"Number '{token}' not found in visible MCP tool results.",
-                    value=token,
-                )
-            )
+        value = float(raw.replace(",", "."))
+        if raw[0] not in "+-" and _DOWN.search(cleaned[:match.start()]):
+            value = -value
+        if not any(
+            value * known >= 0
+            and math.isclose(value, known, rel_tol=rel_tol, abs_tol=abs_tol + 1e-12)
+            for known in values[unit]
+        ):
+            unsupported.append(token)
 
-    found_citations = set(cited_doc_ids or []) | set(_CITATION_RE.findall(text))
-    # Exclude tickers/short labels that are not doc IDs if formatted cleanly
-    invalid_citations = sorted(cid for cid in found_citations if cid.startswith("NEWS-") and cid not in allowed_doc_ids)
-    for cid in invalid_citations:
-        issues.append(
-            GroundingIssue(
-                issue_type="invalid_citation",
-                detail=f"Cited doc_id '{cid}' was not returned by search_news_snapshot.",
-                value=cid,
-            )
-        )
-
+    issues = [
+        GroundingIssue(issue_type="ungrounded_number", value=n,
+                       detail=f"Number '{n}' not supported by visible tool results.")
+        for n in unsupported
+    ] + [
+        GroundingIssue(issue_type="invalid_citation", value=doc,
+                       detail=f"Document '{doc}' was not returned by the news search.")
+        for doc in invalid
+    ]
     return GroundingAudit(
-        passed=not ungrounded and not invalid_citations,
-        checked_numbers=checked,
-        ungrounded_numbers=ungrounded,
-        cited_doc_ids=sorted(found_citations),
-        invalid_doc_ids=invalid_citations,
-        issues=issues,
+        passed=not issues, checked_numbers=checked, ungrounded_numbers=unsupported,
+        cited_doc_ids=sorted(citations), invalid_doc_ids=invalid, issues=issues,
     )

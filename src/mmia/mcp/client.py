@@ -4,11 +4,22 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any, AsyncGenerator
 
 from mcp import Client, StdioServerParameters
+
+
+# The stdio server runs in a separate process. Forward only embedding settings.
+_EMBED_ENV = (
+    "EMBED_PROVIDER", "LLM_PROVIDER", "REQUEST_TIMEOUT_SECONDS",
+    "OPENAI_BASE_URL", "OPENAI_API_KEY", "OPENAI_EMBED_MODEL",
+    "OLLAMA_BASE_URL", "OLLAMA_EMBED_MODEL",
+    "LLAMA_SERVER_URL", "LLAMA_SERVER_EMBED_MODEL", "LLAMA_SERVER_EMBED_ENDPOINT",
+    "LLAMA_SERVER_API_KEY",
+)
 
 
 @asynccontextmanager
@@ -17,6 +28,7 @@ async def connect(snapshot_dir: Path, portfolio_db: Path) -> AsyncGenerator[Any,
         command=sys.executable,
         args=["-m", "mmia.mcp.server"],
         env={
+            **{key: os.environ[key] for key in _EMBED_ENV if key in os.environ},
             "MMIA_SNAPSHOT_DIR": str(snapshot_dir.resolve()),
             "MMIA_PORTFOLIO_DB": str(portfolio_db.resolve()),
         },
