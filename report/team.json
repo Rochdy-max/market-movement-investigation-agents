@@ -1,7 +1,7 @@
 [
   ["Brunthaban BIRADEPAN", "Coordinate system integration, review the quantitative detectors against P18 and check the final report against the results."],
-  ["Rochdy", "Maintain the Python project structure, LangGraph workflow and MCP tools. Verify local setup and reproducibility."],
+  ["Rochdy BACHABI", "Maintain the Python project structure, LangGraph workflow and MCP tools. Verify local setup and reproducibility."],
   ["Anais BELLAGHA", "Review the 36 scenario labels, compare baseline and workflow predictions and interpret the confusion matrices."],
-  ["Wissal", "Check news timestamps and citations, examine unsupported claims and document cases where the system abstains."],
+  ["Wissal BENZERHOUNI", "Check news timestamps and citations, examine unsupported claims and document cases where the system abstains."],
   ["Alan Denys EKONGOLO", "Test the Streamlit dashboard, trace display and human review process. Prepare the live and offline demonstrations."]
 ]
