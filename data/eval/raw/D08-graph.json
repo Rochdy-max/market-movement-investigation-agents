@@ -1,0 +1,15 @@
+{
+  "id": "D08",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "ERF.PA returned -7.22%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.352,
+  "tokens": 919,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

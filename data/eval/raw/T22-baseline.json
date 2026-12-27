@@ -1,0 +1,17 @@
+{
+  "id": "T22",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "The move for CAP.PA (Capgemini) is driven by idiosyncratic factors, with a contribution of -90 bps. The dominant driver is idiosyncratic, indicating that the stock's performance is not aligned with broader market or peer",
+  "citations": [
+    "NEWS-2023-10-26-CAP-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 11.6196,
+  "tokens": 1515,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

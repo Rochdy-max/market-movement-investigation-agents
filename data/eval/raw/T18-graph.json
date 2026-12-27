@@ -1,0 +1,15 @@
+{
+  "id": "T18",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "ACA.PA returned -9.00%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": true,
+  "seconds": 4.6633,
+  "tokens": 857,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

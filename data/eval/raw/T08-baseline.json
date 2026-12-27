@@ -1,0 +1,17 @@
+{
+  "id": "T08",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "Capgemini (CAP.PA) experienced a negative return of -6.87% on 2023-10-26, driven by idiosyncratic factors. The move was primarily attributed to Capgemini's earnings report on slower organic growth in North America, which",
+  "citations": [
+    "NEWS-2023-10-26-CAP-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 9.1147,
+  "tokens": 1503,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

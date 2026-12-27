@@ -1,0 +1,17 @@
+{
+  "id": "D03",
+  "arm": "graph",
+  "prediction": "issuer_event",
+  "summary": "SAN.PA returned -19.38%. Sanofi's 2024 profit margin outlook was lowered due to increased R&D spending in immunology, as confirmed by a reliable news source.",
+  "citations": [
+    "NEWS-2023-10-27-SAN-01"
+  ],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 6.5313,
+  "tokens": 1079,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

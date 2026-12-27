@@ -1,0 +1,17 @@
+{
+  "id": "D09",
+  "arm": "baseline",
+  "prediction": "source_failure",
+  "summary": "The 'search_news_snapshot' tool returned an empty results list with cutoff timestamp 2022-01-20T17:35:00+00:00, indicating no news data was found for the specified date range. This is a source failure as the tool did not",
+  "citations": [
+    "search_news_snapshot"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 4.9873,
+  "tokens": 679,
+  "calls": 1,
+  "attempts": 5,
+  "api_usd": 0
+}

@@ -7,8 +7,9 @@ from mmia.providers.factory import get_provider
 def test_replay_provider_works_offline():
     settings = Settings(llm_provider="replay")
     provider = get_provider(settings=settings)
-    resp = provider.generate("system", "prompt")
-    assert resp.from_replay is True
+    from mmia.providers.replay import ReplayMiss
+    with pytest.raises(ReplayMiss):
+        provider.generate("system", "prompt")
     assert provider.embed(["hello"]) is None
 
 

@@ -1,0 +1,15 @@
+{
+  "id": "T12",
+  "arm": "graph",
+  "prediction": "data_quality_problem",
+  "summary": "Detected confirmed data-quality problem for VIE.PA on 2024-05-15 (missing_trading_day); reported move +0.00% should not be treated as a genuine market shock.",
+  "citations": [],
+  "status": "complete",
+  "alert": true,
+  "fixed": false,
+  "seconds": 0.0135,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 1,
+  "api_usd": 0
+}

@@ -47,11 +47,22 @@ def verify_numerical_grounding(
 ) -> GroundingAudit:
     """Verify every reported number and cited doc_id appears in visible tool results."""
     known_numbers: list[float] = []
+    percentages = []
     for entry in tool_results:
+        result = entry.get("result", entry)
+        if isinstance(result, dict):
+            for key, amount in result.items():
+                if type(amount) in (float, int):
+                    if key.endswith("_pct"):
+                        percentages.append(amount)
+                    elif key.endswith("_return") or key in {"weight", "residual", "bifactor_residual"}:
+                        percentages.append(amount * 100)
         _collect_numbers(entry.get("result", entry), known_numbers)
 
     # Remove inline dates (YYYY-MM-DD) and citation brackets before scanning numeric claims
     cleaned = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
+    # The benchmark name is not a measured value.
+    cleaned = re.sub(r"\bCAC\s+40\b(?![.,]\d|\s*(?:%|bps))", " ", cleaned, flags=re.I)
     cleaned = _CITATION_RE.sub(" ", cleaned)
 
     checked: list[str] = []
@@ -70,7 +81,9 @@ def verify_numerical_grounding(
         checked.append(token)
         value = float(normalized)
         matched = False
-        for known in known_numbers:
+        if unit == "%":
+            matched = any(abs(value - pct) <= 0.005001 for pct in percentages)
+        for known in ([] if unit == "%" else known_numbers):
             if abs(value - known) <= max(abs_tol, rel_tol * abs(known)):
                 matched = True
                 break
@@ -90,7 +103,7 @@ def verify_numerical_grounding(
 
     found_citations = set(cited_doc_ids or []) | set(_CITATION_RE.findall(text))
     # Exclude tickers/short labels that are not doc IDs if formatted cleanly
-    invalid_citations = sorted(cid for cid in found_citations if cid.startswith("NEWS-") and cid not in allowed_doc_ids)
+    invalid_citations = sorted(cid for cid in found_citations if cid not in allowed_doc_ids)
     for cid in invalid_citations:
         issues.append(
             GroundingIssue(

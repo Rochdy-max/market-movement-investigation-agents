@@ -1,0 +1,17 @@
+{
+  "id": "T10",
+  "arm": "graph",
+  "prediction": "issuer_event",
+  "summary": "ENGI.PA returned -9.00%. ENGI.PA's price drop reflects management's earnings guidance cut due to weaker orders, confirmed by issuer event.",
+  "citations": [
+    "NEWS-2024-06-11-ENGI"
+  ],
+  "status": "complete",
+  "alert": true,
+  "fixed": true,
+  "seconds": 11.8157,
+  "tokens": 2088,
+  "calls": 2,
+  "attempts": 3,
+  "api_usd": 0
+}

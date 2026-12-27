@@ -1,0 +1,17 @@
+{
+  "id": "T14",
+  "arm": "baseline",
+  "prediction": "issuer_event",
+  "summary": "Sanofi (SAN.PA) lowered its 2024 profit margin outlook due to increased R&D spending, which impacted ERF.PA (a healthcare stock) as a result of the idiosyncratic factor move. The move was triggered by the Sanofi guidance",
+  "citations": [
+    "NEWS-2023-10-27-SAN-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 9.4418,
+  "tokens": 1599,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

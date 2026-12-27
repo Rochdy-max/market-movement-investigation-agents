@@ -1,0 +1,17 @@
+{
+  "id": "D02",
+  "arm": "baseline",
+  "prediction": "sector_effect",
+  "summary": "TTE.PA (Total Energy) experienced a negative return of -4.86% on 2022-06-17, driven by sector-wide weakness in energy equities following a sharp drop in crude oil prices. The move was primarily idiosyncratic (-56.96 bps)",
+  "citations": [
+    "NEWS-2022-06-17-ENE-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 6.0856,
+  "tokens": 900,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

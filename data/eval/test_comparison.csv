@@ -1,0 +1,3 @@
+arm,N,hits,accuracy,macro_F1,strict_hits,alerts,alert_accuracy,cited_issuer,issuer_n,flags,invalid_ids,ids,bad_bp,bp_claims,bad_pct,pct_claims,abstentions,expected_abstentions,correct_abstentions,withheld,median_s,mean_s,p95_s,tokens,inferences,attempts,api_usd
+baseline,24,8,0.3333333333333333,0.35048558897243104,8,23,0.30434782608695654,4,4,17,16,33,1,8,15,19,0,4,0,0,9.0005,8.591286956521738,11.5612,30176,23,73,0
+graph,24,15,0.625,0.5409663865546219,13,23,0.6086956521739131,3,4,0,0,3,0,2,0,16,13,4,4,7,5.8876,6.3025391304347815,13.480869999999998,23329,24,62,0

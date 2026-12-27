@@ -1,0 +1,17 @@
+{
+  "id": "D11",
+  "arm": "baseline",
+  "prediction": "data_quality_problem",
+  "summary": "The search_news_snapshot shows a synthetic news event with a fabricated gain of 999% from a source labeled as 'SyntheticWire'. This is a confirmed data quality issue as the news content is intentionally fabricated and un",
+  "citations": [
+    "NEWS-2022-02-10-ENGI"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.0096,
+  "tokens": 855,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

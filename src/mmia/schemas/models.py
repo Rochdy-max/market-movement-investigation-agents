@@ -170,6 +170,7 @@ class InvestigationNote(BaseModel):
     grounding_audit: GroundingAudit | None = None
     review_status: HumanReviewStatus = HumanReviewStatus.PENDING
     human_comment: str = ""
+    synthesis_mode: str = "unknown"
     status: str = "complete"  # "complete" | "abstained" | "unverified" | "source_failure"
     error: str = ""
 

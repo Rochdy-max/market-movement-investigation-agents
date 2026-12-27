@@ -1,0 +1,18 @@
+{
+  "id": "D10",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "VIE.PA (Energy) shows a -45 bps move with idiosyncratic driver. Market return is -0.0651%, sector return is +0.1322%. The move is triggered by multiple factors including hampel, z_vol, and market_residual. No news found.",
+  "citations": [
+    "metrics",
+    "decompose_factor_move"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 5.3439,
+  "tokens": 743,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

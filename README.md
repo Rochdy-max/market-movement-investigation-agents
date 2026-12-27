@@ -5,6 +5,12 @@ It separates **quantitative anomaly detection (0 LLM)** from **LLM-assisted evid
 
 > **Out of scope:** trade execution.
 
+## Local demonstration
+
+Follow the [tested Python 3.12 walkthrough](docs/local-demo.md) for setup, Ollama inference and Streamlit. Open [demo.ipynb](demo.ipynb) with the same environment to inspect the detector and tool outputs.
+
+See [recording, verification and LangSmith setup](docs/reliability.md).
+
 ## Architecture overview
 
 See [docs/plan.md](docs/plan.md) for the project roadmap, [docs/architecture.md](docs/architecture.md) for the full diagram and design decisions, and [docs/data_card.md](docs/data_card.md) for the Euronext dataset (extending the team's P18 anomaly-detection notebook).
@@ -95,3 +101,11 @@ pytest
 ## Provenance & reuse
 
 The Euronext calendar, calendar/stale-price rule checks, robust volatility (`1.4826 * MAD`), rolling market model, Hampel filter, and offline GARCH synthetic market generator are adapted and extended from the team's prior P18 notebook (`detection_anomalies_P18.ipynb`, Euronext CAC 40: `TTE.PA`, `BNP.PA`, `SAN.PA`), expanded here with a 12-stock, 4-sector Euronext portfolio, corporate actions, timestamped news, and fault injection.
+
+## Quantitative detection
+
+See the [P18 comparison and reproduction steps](docs/detection-comparison.md).
+
+## Evaluation
+
+Open the [executed evaluation notebook](evaluation.ipynb) or [HTML report](evaluation.html). It compares a fixed 5% detector with the project detector, then a single local Qwen3 call with the guarded LangGraph workflow on the same alerts. The [evaluation protocol](data/eval/README.md) describes the 36 annotated scenarios, frozen outputs, metrics and fresh-run commands. Run `python scripts/score_eval.py` to recompute the tables without network access.

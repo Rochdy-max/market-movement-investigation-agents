@@ -1,0 +1,18 @@
+{
+  "id": "T05",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "BIM.PA (Bimbi) experienced a negative return of -3.6963% on 2024-02-15, driven by idiosyncratic factors. The move was primarily attributed to Sanofi's (SAN.PA) guidance update and subsequent analyst downgrades, which are",
+  "citations": [
+    "NEWS-2023-10-27-SAN-01",
+    "NEWS-2023-10-28-SAN-LATE"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 9.0508,
+  "tokens": 1558,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

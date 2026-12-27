@@ -1,0 +1,17 @@
+{
+  "id": "T15",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "The move is attributed to a missing trading day on 2024-07-10, which caused a critical data fault. The system flags this as a confirmed fault with severity 'critical'. The news data shows no recent relevant news for DSY.",
+  "citations": [
+    "check_data_quality"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 8.5185,
+  "tokens": 1445,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

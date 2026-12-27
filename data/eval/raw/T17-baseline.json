@@ -1,0 +1,18 @@
+{
+  "id": "T17",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "SAN.PA (Sanofi) had a positive return of 0.9945% on 2020-11-09. The move was driven by market factors (contribution of 11.99 bps) with a small negative idiosyncratic residual (-0.038989). Market return was 7.2958%, peer/",
+  "citations": [
+    "decompose_factor_move",
+    "metrics"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 6.7081,
+  "tokens": 762,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

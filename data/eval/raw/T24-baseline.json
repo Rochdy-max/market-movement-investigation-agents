@@ -1,0 +1,15 @@
+{
+  "id": "T24",
+  "arm": "baseline",
+  "prediction": "no_alert",
+  "summary": "",
+  "citations": [],
+  "status": "skipped",
+  "alert": false,
+  "fixed": false,
+  "seconds": 0.0,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 0,
+  "api_usd": 0
+}

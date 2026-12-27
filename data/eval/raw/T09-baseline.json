@@ -1,0 +1,17 @@
+{
+  "id": "T09",
+  "arm": "baseline",
+  "prediction": "issuer_event",
+  "summary": "STMicroelectronics (STMPA.PA) cut full-year revenue forecast due to automotive inventory correction, leading to a significant negative move in its stock price. The move is driven by idiosyncratic factors with a strong -9",
+  "citations": [
+    "NEWS-2024-07-25-STM-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 8.4853,
+  "tokens": 1516,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

@@ -1,0 +1,17 @@
+{
+  "id": "T12",
+  "arm": "baseline",
+  "prediction": "market_effect",
+  "summary": "The move for VIE.PA (TotalEnergies) on 2024-05-15 is driven by a missing trading day (2024-05-15) in Euronext, causing a critical data fault. The market component of the move is 0.0, indicating no market-driven movement.",
+  "citations": [
+    "check_data_quality"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 9.0005,
+  "tokens": 1465,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

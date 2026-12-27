@@ -1,0 +1,18 @@
+{
+  "id": "T06",
+  "arm": "baseline",
+  "prediction": "issuer_event",
+  "summary": "DSY.PA (Dassault Systemes) shows a positive move of 45.91 bps (0.04591) with idiosyncratic driver. Recent news indicates sector-wide tech decline and Capgemini's slower growth, but the move is attributed to issuer events",
+  "citations": [
+    "NEWS-2023-07-26-TEC-01",
+    "NEWS-2023-10-26-CAP-01"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 9.2749,
+  "tokens": 1560,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

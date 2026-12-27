@@ -1,0 +1,20 @@
+{
+  "id": "T13",
+  "arm": "baseline",
+  "prediction": "data_quality_problem",
+  "summary": "The move is caused by a stale price feed with zero volume (critical fault) and a recent guidance update from Sanofi (SAN.PA) that lowered its 2024 profit margin outlook due to increased R&D spending. The market reaction,",
+  "citations": [
+    "check_data_quality",
+    "decompose_factor_move",
+    "metrics",
+    "search_news_snapshot"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": false,
+  "seconds": 8.8527,
+  "tokens": 1548,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

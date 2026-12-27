@@ -1,0 +1,15 @@
+{
+  "id": "D04",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "Explanation withheld because evidence verification failed.",
+  "citations": [],
+  "status": "unverified",
+  "alert": true,
+  "fixed": true,
+  "seconds": 11.2123,
+  "tokens": 2174,
+  "calls": 2,
+  "attempts": 3,
+  "api_usd": 0
+}

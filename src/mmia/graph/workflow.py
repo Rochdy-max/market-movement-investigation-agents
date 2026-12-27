@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
 from ..observability.tracing import Tracer
 from ..providers.base import LLMProvider
+from ..providers.replay import ReplayMiss
 from ..schemas import (
     AnomalyMetrics,
     DataQualityReport,
     DataQualityStatus,
     FactorDecomposition,
+    GroundingIssue,
+    HypothesisScore,
     InvestigationNote,
     NewsEvidence,
     RootCause,
@@ -26,6 +30,7 @@ from ..skills.core import (
 )
 from ..skills.grounding import verify_numerical_grounding
 from ..tools.registry import ToolRegistry
+from .analysts import factor_view, issuer_view
 from .state import InvestigationState
 
 
@@ -36,7 +41,9 @@ def _mark_node(state: InvestigationState, name: str, tracer: Tracer) -> list[str
     return visited
 
 
-def _record_edge(state: InvestigationState, src: str, dst: str, reason: str, tracer: Tracer) -> list[dict[str, str]]:
+def _record_edge(
+    state: InvestigationState, src: str, dst: str, reason: str, tracer: Tracer
+) -> list[dict[str, str]]:
     transitions = list(state.get("transitions", []))
     edge = {"from": src, "to": dst, "condition": reason}
     transitions.append(edge)
@@ -55,31 +62,53 @@ def build_investigation_graph(
 
     async def node_data_quality(state: InvestigationState) -> dict[str, Any]:
         visited = _mark_node(state, "data_quality", tracer)
+        tracer.record("detector_result", ticker=state["ticker"], result=state["anomaly"])
         try:
             dq = await run_check_data_quality(tools, state["ticker"], state["as_of_date"])
-            tracer.record("node_finished", node="data_quality", status=dq.status.value, ticker=state["ticker"])
+            tracer.record(
+                "node_finished", node="data_quality", status=dq.status.value, ticker=state["ticker"]
+            )
             return {"data_quality": dq.model_dump(mode="json"), "visited_nodes": visited}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Isolate external provider failures to this security and record the error.
             err = f"{type(exc).__name__}: {exc}"
             tracer.record("node_finished", node="data_quality", status="error", error=err)
             return {"source_error": err, "visited_nodes": visited}
 
-    async def node_market_sector(state: InvestigationState) -> dict[str, Any]:
-        visited = _mark_node(state, "market_sector", tracer)
+    async def node_market(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "market", tracer)
         try:
             factors = await run_decompose_factor_move(tools, state["ticker"], state["as_of_date"])
+            view = factor_view(factors, RootCause.MARKET_EFFECT).model_dump(mode="json")
             tracer.record(
                 "node_finished",
-                node="market_sector",
+                node="market",
+                hypothesis=view,
                 status="ok",
                 dominant_driver=factors.dominant_driver,
                 ticker=state["ticker"],
             )
-            return {"factors": factors.model_dump(mode="json"), "visited_nodes": visited}
-        except Exception as exc:
+            return {
+                "hypotheses": [view],
+                "factors": factors.model_dump(mode="json"),
+                "visited_nodes": visited,
+            }
+        except Exception as exc:  # noqa: BLE001 - Isolate external provider failures to this security and record the error.
             err = f"{type(exc).__name__}: {exc}"
-            tracer.record("node_finished", node="market_sector", status="error", error=err)
+            tracer.record("node_finished", node="market", status="error", error=err)
             return {"source_error": err, "visited_nodes": visited}
+
+    async def node_sector(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "sector", tracer)
+        factors = FactorDecomposition.model_validate(state["factors"])
+        view = factor_view(factors, RootCause.SECTOR_EFFECT).model_dump(mode="json")
+        tracer.record(
+            "node_finished",
+            node="sector",
+            ticker=state["ticker"],
+            hypothesis=view,
+            peers=list(factors.peer_returns),
+        )
+        return {"visited_nodes": visited, "hypotheses": [*state["hypotheses"], view]}
 
     async def node_issuer_news(state: InvestigationState) -> dict[str, Any]:
         visited = _mark_node(state, "issuer_news", tracer)
@@ -94,18 +123,21 @@ def build_investigation_graph(
                 query=query,
                 top_k=5,
             )
+            view = issuer_view(anomaly.ticker, evidence).model_dump(mode="json")
             tracer.record(
                 "node_finished",
                 node="issuer_news",
+                hypothesis=view,
                 status="ok",
                 hits=len(evidence),
                 ticker=state["ticker"],
             )
             return {
+                "hypotheses": [*state["hypotheses"], view],
                 "news_evidence": [e.model_dump(mode="json") for e in evidence],
                 "visited_nodes": visited,
             }
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Isolate external provider failures to this security and record the error.
             err = f"{type(exc).__name__}: {exc}"
             tracer.record("node_finished", node="issuer_news", status="error", error=err)
             return {"source_error": err, "visited_nodes": visited}
@@ -113,8 +145,14 @@ def build_investigation_graph(
     async def node_synthesize(state: InvestigationState) -> dict[str, Any]:
         visited = _mark_node(state, "synthesize", tracer)
         anomaly = AnomalyMetrics.model_validate(state["anomaly"])
-        dq = DataQualityReport.model_validate(state["data_quality"]) if state.get("data_quality") else None
-        factors = FactorDecomposition.model_validate(state["factors"]) if state.get("factors") else None
+        dq = (
+            DataQualityReport.model_validate(state["data_quality"])
+            if state.get("data_quality")
+            else None
+        )
+        factors = (
+            FactorDecomposition.model_validate(state["factors"]) if state.get("factors") else None
+        )
         news = [NewsEvidence.model_validate(row) for row in state.get("news_evidence", [])]
         source_error = state.get("source_error", "")
         lat = float(state.get("latency_ms", 0.0))
@@ -125,7 +163,9 @@ def build_investigation_graph(
         if state.get("revision_feedback"):
             revs += 1
 
-        if source_error or (dq and dq.status == DataQualityStatus.CONFIRMED_FAULT) or provider.name == "replay":
+        views = [HypothesisScore.model_validate(h) for h in state.get("hypotheses", [])]
+        mode = "rules"
+        if source_error or (dq and dq.status == DataQualityStatus.CONFIRMED_FAULT):
             note = deterministic_synthesis(anomaly, dq, factors, news, source_error=source_error)
         else:
             try:
@@ -135,23 +175,72 @@ def build_investigation_graph(
                     dq,
                     factors,
                     news,
+                    hypotheses=views,
                     revision_feedback=state.get("revision_feedback", ""),
+                )
+                mode = "recorded" if resp.from_replay else "live"
+                tracer.record(
+                    "generation",
+                    ticker=state["ticker"],
+                    mode=mode,
+                    model=resp.model,
+                    latency_ms=resp.latency_ms,
+                    prompt_tokens=resp.prompt_tokens,
+                    completion_tokens=resp.completion_tokens,
+                    cost_usd=resp.estimated_cost_usd,
                 )
                 lat += resp.latency_ms
                 p_tok += resp.prompt_tokens
                 c_tok += resp.completion_tokens
                 cost += resp.estimated_cost_usd
-            except Exception as exc:
+            except ReplayMiss:
+                mode = "rules_cache_miss"
+                tracer.record("replay_miss", ticker=state["ticker"])
+                note = deterministic_synthesis(anomaly, dq, factors, news)
+            except Exception as exc:  # noqa: BLE001 - Isolate provider and validation errors.
+                mode = "generation_error"
                 note = deterministic_synthesis(
-                    anomaly, dq, factors, news, source_error=f"LLM error: {type(exc).__name__}: {exc}"
+                    anomaly,
+                    dq,
+                    factors,
+                    news,
+                    source_error=f"LLM error: {type(exc).__name__}",
                 )
 
+        driver = {RootCause.MARKET_EFFECT: "market", RootCause.SECTOR_EFFECT: "sector"}.get(
+            note.root_cause
+        )
+        if driver and (
+            not factors
+            or factors.dominant_driver != driver
+            or not any(h.cause == note.root_cause and h.plausibility > 0 for h in views)
+        ):
+            tracer.record(
+                "factor_attribution_rejected",
+                ticker=state["ticker"],
+                proposed=driver,
+                dominant=factors.dominant_driver if factors else "unknown",
+            )
+            note.root_cause = RootCause.UNEXPLAINED_UNCERTAIN
+            note.status = "abstained"
+            note.confidence = 0.0
+            note.cited_doc_ids = []
+            note.summary = (
+                f"{anomaly.ticker} returned {anomaly.simple_return:+.2%}. No verified attribution."
+            )
+            note.uncertainty_note = (
+                f"The {driver} component lacks dominant, directionally aligned support."
+            )
+        note.synthesis_mode = mode
+        if views:
+            note.competing_hypotheses = views
         tracer.record(
             "node_finished",
             node="synthesize",
             root_cause=note.root_cause.value,
             status=note.status,
             revision=revs,
+            synthesis_mode=mode,
             ticker=state["ticker"],
         )
         return {
@@ -169,24 +258,78 @@ def build_investigation_graph(
         note = InvestigationNote.model_validate(state["note"])
         allowed_docs = {str(item.get("doc_id", "")) for item in state.get("news_evidence", [])}
         # Include the initial anomaly metrics dict (produced by deterministic detector)
-        visible_results = list(tools.tool_results) + [{"tool": "anomaly_detector", "result": state["anomaly"]}]
+        visible_results = list(tools.tool_results) + [
+            {"tool": "anomaly_detector", "result": state["anomaly"]}
+        ]
         audit = verify_numerical_grounding(
-            note.summary,
+            note.summary
+            + (" " + note.uncertainty_note if note.synthesis_mode in {"live", "recorded"} else ""),
             visible_results,
             allowed_docs,
             cited_doc_ids=note.cited_doc_ids,
         )
+        if note.synthesis_mode in {"live", "recorded"}:
+            prose = note.summary.partition("%. ")[2] + note.uncertainty_note
+            sources = " ".join(
+                n["headline"] + " " + n["snippet"]
+                for n in state.get("news_evidence", [])
+                if n["doc_id"] in note.cited_doc_ids
+            )
+            for year in set(re.findall(r"\b20[0-9]{2}\b", sources)):
+                prose = re.sub(rf"(?<![+\-.,])\b{year}\b(?![.,]\d|\s*(?:%|bps))", "", prose)
+            if re.search(
+                r"directly explains|definitely caused|proves that|certainly caused|guarantees",
+                prose,
+                re.IGNORECASE,
+            ):
+                audit.passed = False
+                audit.issues.append(
+                    GroundingIssue(
+                        issue_type="causal_overclaim",
+                        detail="Describe a possible association, never a proven cause.",
+                    )
+                )
+            if any(c.isdigit() or c == "%" for c in prose):
+                audit.passed = False
+                audit.issues.append(
+                    GroundingIssue(
+                        issue_type="generated_number",
+                        detail="Use qualitative prose only. The detector inserts the return.",
+                    )
+                )
+        if note.root_cause == RootCause.ISSUER_EVENT:
+            confirmed = {
+                item["doc_id"]
+                for item in state.get("news_evidence", [])
+                if state["ticker"] in item["issuer_tickers"]
+                and item["reliability_tag"] == "confirmed"
+                and item["event_type"] not in {"macro", "sector"}
+            }
+            if not confirmed.intersection(note.cited_doc_ids):
+                audit.passed = False
+                audit.issues.append(
+                    GroundingIssue(
+                        issue_type="invalid_citation",
+                        detail="Issuer attribution requires a confirmed article for this ticker.",
+                        value="issuer_event",
+                    )
+                )
         note.grounding_audit = audit
         feedback = ""
         if not audit.passed:
             feedback = (
                 f"Ungrounded numbers: {audit.ungrounded_numbers}; "
-                f"invalid citations: {audit.invalid_doc_ids}. Use ONLY values from tool outputs."
+                f"invalid citations: {audit.invalid_doc_ids}. Issues: {[i.detail for i in audit.issues]}. Use only tool outputs."
             )
-            if int(state.get("revision_count", 0)) >= int(state.get("max_revisions", max_revisions)):
+            if int(state.get("revision_count", 0)) >= min(
+                max_revisions, state.get("max_revisions", max_revisions)
+            ):
                 note.status = "unverified"
                 note.root_cause = RootCause.UNEXPLAINED_UNCERTAIN
-                note.uncertainty_note = f"Failed grounding verification: {feedback}"
+                note.summary = "Explanation withheld because evidence verification failed."
+                note.cited_doc_ids = []
+                note.confidence = 0.0
+                note.uncertainty_note = "Review the grounding_check event in the trace."
 
         tracer.record(
             "grounding_check",
@@ -194,6 +337,7 @@ def build_investigation_graph(
             passed=audit.passed,
             ungrounded_numbers=audit.ungrounded_numbers,
             invalid_doc_ids=audit.invalid_doc_ids,
+            issues=[i.detail for i in audit.issues],
         )
         return {
             "note": note.model_dump(mode="json"),
@@ -202,50 +346,61 @@ def build_investigation_graph(
             "visited_nodes": visited,
         }
 
-    def route_after_dq(state: InvestigationState) -> str:
-        if state.get("source_error"):
-            return "synthesize"
-        dq = state.get("data_quality") or {}
-        if dq.get("status") == DataQualityStatus.CONFIRMED_FAULT.value:
-            return "synthesize"
-        return "market_sector"
+    async def review(state: InvestigationState) -> dict[str, Any]:
+        visited = _mark_node(state, "human_review", tracer)
+        tracer.record("review_pending", ticker=state["ticker"], status=state["note"]["status"])
+        return {"visited_nodes": visited}
 
-    def route_after_market(state: InvestigationState) -> str:
-        if state.get("source_error"):
-            return "synthesize"
-        return "issuer_news"
+    def destination(name, state):
+        if name in ("data_quality", "market") and state.get("source_error"):
+            return "synthesize", "source_failure"
+        if name == "data_quality":
+            status = state["data_quality"]["status"]
+            if status == DataQualityStatus.CONFIRMED_FAULT.value:
+                return "synthesize", status
+            return "market", status
+        if name == "verify_grounding":
+            if state["grounding"]["passed"]:
+                return "human_review", "checks_passed"
+            if state["revision_count"] < min(
+                max_revisions, state.get("max_revisions", max_revisions)
+            ):
+                return "synthesize", "revision_requested"
+            return "human_review", "revision_limit"
+        return {
+            "market": ("sector", "decomposition_ready"),
+            "sector": ("issuer_news", "check_alternative_explanations"),
+            "issuer_news": (
+                "synthesize",
+                "source_failure" if state.get("source_error") else "evidence_ready",
+            ),
+            "synthesize": ("verify_grounding", "draft_ready"),
+            "human_review": (END, "pending_external_review"),
+        }[name]
 
-    def route_after_verify(state: InvestigationState) -> str:
-        grounding = state.get("grounding") or {}
-        if grounding.get("passed", False):
-            return END
-        if int(state.get("revision_count", 0)) < int(state.get("max_revisions", max_revisions)):
-            return "synthesize"
-        return END
+    def traced(name, action):
+        async def run(state: InvestigationState):
+            update = await action(state)
+            target, reason = destination(name, {**state, **update})
+            update["transitions"] = _record_edge(state, name, target, reason, tracer)
+            return update
+
+        return run
+
+    def next_node(state: InvestigationState) -> str:
+        return state["transitions"][-1]["to"]
 
     graph = StateGraph(InvestigationState)
-    graph.add_node("data_quality", node_data_quality)
-    graph.add_node("market_sector", node_market_sector)
-    graph.add_node("issuer_news", node_issuer_news)
-    graph.add_node("synthesize", node_synthesize)
-    graph.add_node("verify_grounding", node_verify_grounding)
-
     graph.add_edge(START, "data_quality")
-    graph.add_conditional_edges(
-        "data_quality",
-        route_after_dq,
-        {"synthesize": "synthesize", "market_sector": "market_sector"},
-    )
-    graph.add_conditional_edges(
-        "market_sector",
-        route_after_market,
-        {"synthesize": "synthesize", "issuer_news": "issuer_news"},
-    )
-    graph.add_edge("issuer_news", "synthesize")
-    graph.add_edge("synthesize", "verify_grounding")
-    graph.add_conditional_edges(
-        "verify_grounding",
-        route_after_verify,
-        {"synthesize": "synthesize", END: END},
-    )
+    for name, action, targets in [
+        ("data_quality", node_data_quality, ["market", "synthesize"]),
+        ("market", node_market, ["sector", "synthesize"]),
+        ("sector", node_sector, ["issuer_news"]),
+        ("issuer_news", node_issuer_news, ["synthesize"]),
+        ("synthesize", node_synthesize, ["verify_grounding"]),
+        ("verify_grounding", node_verify_grounding, ["human_review", "synthesize"]),
+        ("human_review", review, [END]),
+    ]:
+        graph.add_node(name, traced(name, action))
+        graph.add_conditional_edges(name, next_node, targets)
     return graph.compile()

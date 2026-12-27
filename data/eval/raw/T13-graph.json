@@ -1,0 +1,15 @@
+{
+  "id": "T13",
+  "arm": "graph",
+  "prediction": "data_quality_problem",
+  "summary": "Detected confirmed data-quality problem for SAN.PA on 2024-06-19 (stale_price_zero_volume); reported move +0.00% should not be treated as a genuine market shock.",
+  "citations": [],
+  "status": "complete",
+  "alert": true,
+  "fixed": false,
+  "seconds": 0.015,
+  "tokens": 0,
+  "calls": 0,
+  "attempts": 1,
+  "api_usd": 0
+}

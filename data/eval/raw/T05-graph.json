@@ -1,0 +1,15 @@
+{
+  "id": "T05",
+  "arm": "graph",
+  "prediction": "unexplained_uncertain",
+  "summary": "BIM.PA returned -3.63%. No verified attribution.",
+  "citations": [],
+  "status": "abstained",
+  "alert": true,
+  "fixed": false,
+  "seconds": 4.6842,
+  "tokens": 855,
+  "calls": 1,
+  "attempts": 3,
+  "api_usd": 0
+}

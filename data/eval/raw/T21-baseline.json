@@ -1,0 +1,17 @@
+{
+  "id": "T21",
+  "arm": "baseline",
+  "prediction": "source_failure",
+  "summary": "News data unavailable for ENGI.PA",
+  "citations": [
+    "search_news_snapshot"
+  ],
+  "status": "single_call",
+  "alert": true,
+  "fixed": true,
+  "seconds": 3.8816,
+  "tokens": 640,
+  "calls": 1,
+  "attempts": 5,
+  "api_usd": 0
+}
